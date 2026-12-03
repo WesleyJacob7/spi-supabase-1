@@ -4290,8 +4290,10 @@ function computeImpact(week, company){
     var wx = x.bandDir > 0 ? 0 : 1, wy = y.bandDir > 0 ? 0 : 1;
     return (wx - wy) || (wx === 0 ? (bandRank[y.bandTo] - bandRank[x.bandTo]) || (y.bandDir - x.bandDir) : (bandRank[x.bandTo] - bandRank[y.bandTo]) || (x.bandDir - y.bandDir)) || (x.dSpi - y.dSpi) || x.project.localeCompare(y.project);
   });
-  res.worse = common.filter(function(i){ return i.dSpi < -SPI_EPSILON; }).length;
-  res.better = common.filter(function(i){ return i.dSpi > SPI_EPSILON; }).length;
+  // mesma régua dos términos: mudança de término menor que 0,05 dia (arredonda para 0 d) não conta como piora/melhora
+  var spiMoved = common.filter(function(i){ return Math.abs(i.dS) >= 0.05 || Math.abs(i.dB) > 0.005; });
+  res.worse = spiMoved.filter(function(i){ return i.dSpi < -SPI_EPSILON; }).length;
+  res.better = spiMoved.filter(function(i){ return i.dSpi > SPI_EPSILON; }).length;
   // direção principal = a do desempenho dos projetos acompanhados nas duas semanas (queda, se praticamente estável);
   // entradas/saídas do cálculo ficam num quadro à parte, porque não são desempenho de prazo
   var down = res.perfPart <= SPI_EPSILON;
