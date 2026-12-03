@@ -125,7 +125,7 @@ function applyRolePermissions(){
   var companyNameEl = document.getElementById('id-company-name');
   if (companyLine && companyNameEl){
     if (!isAdminUser() && !currentUserCompanyScope){
-      companyNameEl.textContent = 'JKA + Prestige — visão geral';
+      companyNameEl.textContent = 'Avalon (JKA + Prestige)';
       companyLine.hidden = false;
     } else if (currentUserCompanyScope){
       var scopedUser = AUTH_USERS.find(function(u){ return u.companyScope === currentUserCompanyScope; });
@@ -1626,7 +1626,7 @@ async function renderSiteAccess(){
     var all = rows.filter(function(x){ return x.company === co; });
     if (co === 'Geral' && !all.length) return;
     var w = all.filter(function(x){ return new Date(x.created_at).getTime() >= week; });
-    add(sum, co + ': ' + w.length + ' na semana (' + uniq(w) + (uniq(w) === 1 ? ' navegador' : ' navegadores') + ')',
+    add(sum, (co === 'Geral' ? 'Avalon' : co) + ': ' + w.length + ' na semana (' + uniq(w) + (uniq(w) === 1 ? ' navegador' : ' navegadores') + ')',
       all.length ? all.length + ' em 30 dias · último ' + formatAccessDate(all[0].created_at) : 'nenhum em 30 dias');
   });
   var lastW = rows.filter(function(x){ return new Date(x.created_at).getTime() >= week; }).length;
@@ -4426,7 +4426,7 @@ function renderImpactReport(){
   var box = document.getElementById('impactReport');
   if (!box) return;
   var r = computeImpact(impactState.week, impactState.company);
-  var scopeName = impactState.company === 'Geral' ? 'Geral (todas as empresas)' : impactState.company;
+  var scopeName = impactState.company === 'Geral' ? 'Avalon (JKA + Prestige)' : impactState.company;
   var showCo = impactState.company === 'Geral';
   var h = '';
   h += '<header class="ir-head"><div><div class="ir-eyebrow">Análise de impacto no SPI</div><h2 class="ir-title">' + impactEsc(scopeName) + '</h2>'
@@ -4442,7 +4442,7 @@ function renderImpactReport(){
   h += '<section class="kpis">'
     + kpi('SPI ' + impactEsc(r.prevWeek), fmtSpi(r.Gp), statusOf(r.Gp), impactStatusLabel(r.Gp))
     + kpi('SPI ' + impactEsc(r.week), fmtSpi(r.Gc), statusOf(r.Gc), impactStatusLabel(r.Gc) + ' · ' + r.curCount + ' projeto' + (r.curCount === 1 ? '' : 's'))
-    + kpi('Variação', impactSigned(r.dG, 3), dCls, fmtPctChange(r.dG, r.Gp) + (r.comp && r.comp.length ? ' · desempenho ' + impactSigned(r.perfPart, 3) : ''))
+    + kpi('Variação', impactSigned(r.dG, 3), dCls, String(fmtPctChange(r.dG, r.Gp)).replace(/^-/, '−') + ' em relação à semana anterior')
     + kpi('Términos empurrados', impactDays(r.slipDays) + ' dias', r.slipDays > 0 ? 'crit' : '', r.slipCount + ' projeto' + (r.slipCount === 1 ? '' : 's'))
     + kpi('Recuperados', impactDays(r.recDays) + ' dias', r.recDays < 0 ? 'good' : '', r.recCount + ' projeto' + (r.recCount === 1 ? '' : 's'))
     + kpi('SPI dos projetos', r.worse + (r.worse === 1 ? ' piorou' : ' pioraram'), '', r.better + (r.better === 1 ? ' melhorou' : ' melhoraram'))
@@ -4581,7 +4581,7 @@ function fillImpactControls(){
     ['Geral'].concat(impactCompanies()).forEach(function(co){
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-company', co);
       b.className = 'pill' + (co === 'Geral' ? ' all' : '');
-      b.innerHTML = '<span class="dot"></span><span>' + impactEsc(co) + '</span>';
+      b.innerHTML = '<span class="dot"></span><span>' + impactEsc(co === 'Geral' ? 'Avalon' : co) + '</span>';
       b.setAttribute('aria-pressed', co === impactState.company ? 'true' : 'false');
       seg.appendChild(b);
     });
@@ -4612,7 +4612,7 @@ function buildImpactPrint(){
   var body = src.cloneNode(true); body.removeAttribute('id'); body.className = 'ip-body';
   var head = body.querySelector('.ir-head'); if (head) head.remove();
   var co = impactState.company;
-  var scope = co === 'Geral' ? 'Geral (JKA + Prestige)' : co;
+  var scope = co === 'Geral' ? 'Avalon (JKA + Prestige)' : co;
   var refW = impactRefDate(impactState.week), prevW = previousWeekOf(impactState.week), refP = prevW ? impactRefDate(prevW) : '';
   var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   var intro = document.createElement('p'); intro.className = 'ip-intro';
@@ -4637,7 +4637,7 @@ function buildImpactPrint(){
     + '<div class="ip-fcol ip-f1"><div>Relatório Semanal</div><div>Análise de Impacto SPI</div></div>'
     + '<div class="ip-fcol ip-f2"><div class="ip-fl">DATA:</div><div>' + impactEsc(today) + '</div></div>'
     + '<div class="ip-fcol ip-f3"><div class="ip-fl">SEMANA:</div><div>' + impactEsc(impactState.week + (refW ? ' (' + refW + ')' : '')) + '</div></div>'
-    + '<div class="ip-fcol ip-f4"><div class="ip-fl">EMPRESA:</div><div>' + impactEsc(co === 'Geral' ? 'GERAL (JKA + PRESTIGE)' : co.toUpperCase()) + '</div></div></div>'
+    + '<div class="ip-fcol ip-f4"><div class="ip-fl">EMPRESA:</div><div>' + impactEsc(co === 'Geral' ? 'AVALON (JKA + PRESTIGE)' : co.toUpperCase()) + '</div></div></div>'
     + '<table class="ip-frame"><thead><tr><td><div class="ip-hspace"></div></td></tr></thead>'
     + '<tfoot><tr><td><div class="ip-fspace"></div></td></tr></tfoot><tbody><tr><td class="ip-cell"></td></tr></tbody></table>';
   wrap.querySelector('.ip-cell').appendChild(body);
@@ -4647,7 +4647,7 @@ function buildImpactPrint(){
 function printImpactReport(){
   var oldTitle = document.title;
   // o título vira o nome sugerido do arquivo PDF
-  document.title = 'Analise de impacto SPI - ' + impactState.company + ' - ' + impactState.week;
+  document.title = 'Analise de impacto SPI - ' + (impactState.company === 'Geral' ? 'Avalon' : impactState.company) + ' - ' + impactState.week;
   var wrap = buildImpactPrint();
   document.body.classList.add('printing-impact');
   var done = function(){ document.body.classList.remove('printing-impact'); document.title = oldTitle; var w = document.getElementById('impactPrint'); if (w) w.remove(); window.removeEventListener('afterprint', done); };
