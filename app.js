@@ -4212,6 +4212,22 @@ function initWeeklyReport(){
    Visão Geral (todas as empresas) ou por empresa; ignora os filtros do painel e respeita projetos excluídos/encerrados. */
 var IMPACT_WEEK_DAYS = 5; // dias úteis em uma semana de schedule
 var impactState = { week: null, company: 'Geral' };
+/* PM do projeto na Análise de impacto: nome do cadastro de PMs (pelo e-mail do lançamento mais recente); sem cadastro, o
+   nome gravado no lançamento. Aparece na linha de baixo do nome do projeto, junto da empresa na visão Todas. */
+function impactPmOf(project){
+  var rows = DATA.filter(function(d){ return d.project === project && (d.pm_email || d.pm_name); })
+    .sort(function(a, b){ return String(b.week).localeCompare(String(a.week)); });
+  if (!rows.length) return '';
+  var r = rows[0], e = String(r.pm_email || '').trim().toLowerCase();
+  var reg = e ? PM_REGISTRY.filter(function(p){ return String(p.email || '').trim().toLowerCase() === e; })[0] : null;
+  return (reg && reg.name) || r.pm_name || '';
+}
+function impactSubline(i, showCo){
+  var pm = impactPmOf(i.project), parts = [];
+  if (showCo) parts.push(impactEsc(i.company));
+  if (pm) parts.push('PM: ' + impactEsc(pm));
+  return parts.length ? '<div class="ir-muted">' + parts.join(' · ') + '</div>' : '';
+}
 function impactEsc(t){ return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function impactNum(v, dec){ return (Math.abs(v) < Math.pow(10, -dec) / 2 ? 0 : v).toFixed(dec).replace('.', ','); }
 function impactSigned(v, dec){ var s = impactNum(Math.abs(v), dec); return (v > 0 && s !== impactNum(0, dec) ? '+' : (v < 0 && s !== impactNum(0, dec) ? '−' : '')) + s; }
@@ -4474,7 +4490,7 @@ function renderImpactReport(){
       var term = i.kind === 'common' ? (i.rebase ? '<span class="ir-muted">rebaseline</span>' : Math.abs(i.dS) >= 0.05 ? '<span class="' + (i.dS > 0 ? 'crit' : 'good') + '">' + impactDays(i.dS) + ' d</span>' : '0 d') : '—';
       var w = Math.max(2, Math.round(Math.abs(i.impact) / maxAbs * 100));
       var share = Math.abs(r.gross) > 0.000005 ? (opp ? Math.abs(Math.round(i.impact / r.gross * 100)) + '% da ' + (r.down ? 'queda' : 'alta') : Math.round(i.impact / r.gross * 100) + '%') : '—';
-      s += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(i.project) + '</div>' + (showCo ? '<div class="ir-muted">' + impactEsc(i.company) + '</div>' : '') + '</td>'
+      s += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(i.project) + '</div>' + impactSubline(i, showCo) + '</td>'
         + '<td class="num nw">' + spiTxt + '</td><td class="num">' + dSpi + '</td><td class="num nw">' + pct + '</td><td class="num nw">' + term + '</td>'
         + '<td class="ir-imp"><div class="ir-bar-wrap"><span class="ir-bar ' + (i.impact < 0 ? 'crit' : 'good') + '" style="width:' + w + '%"></span></div><span class="ir-imp-v ' + (i.impact < 0 ? 'crit' : 'good') + '">' + impactSigned(i.impact, 3) + '</span></td>'
         + '<td class="num' + (opp ? ' nw' : '') + '">' + share + '</td></tr>';
@@ -4498,7 +4514,7 @@ function renderImpactReport(){
       + '<div class="ir-tw"><table class="ir-table ir-compact"><thead><tr><th>Projeto</th><th>Movimento</th><th class="num">SPI</th><th class="num">% avanço</th><th class="ir-imp-h">Impacto no Global</th></tr></thead><tbody>';
     r.comp.forEach(function(i){
       var spi = i.kind === 'new' ? i.spiC : i.spiP, w = Math.max(2, Math.round(Math.abs(i.impact) / maxComp * 100));
-      h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(i.project) + '</div>' + (showCo ? '<div class="ir-muted">' + impactEsc(i.company) + '</div>' : '') + '</td>'
+      h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(i.project) + '</div>' + impactSubline(i, showCo) + '</td>'
         + '<td class="nw">' + (i.kind === 'new' ? 'Entrou' : 'Saiu (encerrado ou sem lançamento)') + '</td>'
         + '<td class="num"><span class="ir-spi ' + statusOf(spi) + '">' + fmtSpi(spi) + '</span></td><td class="num">' + impactPct(i.kind === 'new' ? i.pctC : i.pctP) + '</td>'
         + '<td class="ir-imp"><div class="ir-bar-wrap"><span class="ir-bar ' + (i.impact < 0 ? 'crit' : 'good') + '" style="width:' + w + '%"></span></div><span class="ir-imp-v ' + (i.impact < 0 ? 'crit' : 'good') + '">' + impactSigned(i.impact, 3) + '</span></td></tr>'
@@ -4523,7 +4539,7 @@ function renderImpactReport(){
       r.bandChanges.forEach(function(i){
         var worse = i.bandDir > 0;
         var term = Math.abs(i.dS) > 0.005 ? '<span class="' + (i.dS > 0 ? 'crit' : 'good') + '">' + impactDays(i.dS) + ' d</span>' : '0 d';
-        h += '<tr><td><div class="ir-proj">' + impactEsc(i.project) + '</div>' + (showCo ? '<div class="ir-muted">' + impactEsc(i.company) + '</div>' : '') + '</td>'
+        h += '<tr><td><div class="ir-proj">' + impactEsc(i.project) + '</div>' + impactSubline(i, showCo) + '</td>'
           + '<td class="nw">' + bandTag(i.bandFrom) + ' <span class="ir-muted">→</span> ' + bandTag(i.bandTo) + ' <span class="' + (worse ? 'crit' : 'good') + '">' + (worse ? '▼ piorou' : '▲ melhorou') + '</span></td>'
           + '<td class="num nw">' + fmtSpi(i.spiP) + ' <span class="ir-muted">→</span> ' + fmtSpi(i.spiC) + '</td>'
           + '<td class="num"><span class="' + (i.dSpi < 0 ? 'crit' : 'good') + '">' + impactSigned(i.dSpi, 3) + '</span></td>'
@@ -4547,7 +4563,7 @@ function renderImpactReport(){
       var note = x.pct >= 0.9
         ? 'Reta final (' + impactPct(x.pct) + '): o atraso já está praticamente consolidado — o peso só sai do Global quando o projeto for encerrado.'
         : 'Em andamento (' + impactPct(x.pct) + '): recuperar prazo aqui ainda melhora o Global — cada 10 dias recuperados valem cerca de ' + impactSigned(x.gain / x.gap * 10, 3) + ' no Global.';
-      h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(x.project) + '</div>' + (showCo ? '<div class="ir-muted">' + impactEsc(x.company) + '</div>' : '') + '</td>'
+      h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(x.project) + '</div>' + impactSubline(x, showCo) + '</td>'
         + '<td class="num"><span class="ir-spi ' + statusOf(x.spi) + '">' + fmtSpi(x.spi) + '</span></td><td class="num">' + impactPct(x.pct) + '</td>'
         + '<td class="num"><span class="crit">' + impactDays(x.gap) + ' d</span></td><td class="num nw">' + wk + '</td>'
         + '<td class="ir-imp"><div class="ir-bar-wrap"><span class="ir-bar crit" style="width:' + w + '%"></span></div><span class="ir-imp-v crit">' + impactSigned(x.gain, 3) + '</span></td>'
