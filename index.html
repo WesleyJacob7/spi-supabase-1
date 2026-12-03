@@ -859,7 +859,7 @@ html[data-theme="dark"] .ir-table tr.ir-main td, html[data-theme="dark"] .ir-com
 @media print{
   @page{ size:A4; margin:12mm; }
   body.printing-impact{ background:#fff !important; overflow:visible !important; }
-  body.printing-impact > *:not(#impactOverlay){ display:none !important; }
+  body.printing-impact > *:not(#impactPrint){ display:none !important; }
   body.printing-impact #impactOverlay{ position:static; display:block; background:#fff; }
   body.printing-impact .impact-shell{ display:block; height:auto; background:#fff; }
   body.printing-impact .impact-shellbar, body.printing-impact .impact-filters{ display:none !important; }
@@ -903,6 +903,78 @@ html[data-theme="dark"] .ir-table tr.ir-main td, html[data-theme="dark"] .ir-com
 .shellbar .sb-sub{ margin-left:auto; }
 #dashWrap[data-view="painel"] > .reminder-alert-card{ display:none; }
 #dashWrap[data-view="emails"] > :not(header):not(.reminder-alert-card){ display:none; }
+</style>
+
+<style>
+/* ---------- PDF da Análise de impacto no padrão AVH-POP (Avalon Homes) ---------- */
+#impactPrint{ display:none; }
+@media print{
+  @page{ size:A4; margin:0; }
+  html, body.printing-impact{ background:#fff !important; }
+  body.printing-impact > *:not(#impactPrint){ display:none !important; }
+  body.printing-impact::after, body.printing-impact::before{ display:none !important; }
+  body.printing-impact #impactPrint{ display:block; -webkit-print-color-adjust:exact; print-color-adjust:exact; color:#000;
+    font-family:Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size:10pt; line-height:1.35; }
+  #impactPrint *{ font-family:inherit; letter-spacing:0 !important; font-variation-settings:normal !important; text-shadow:none !important; }
+  #impactPrint .ip-header{ position:fixed; top:0; left:0; width:210mm; height:36mm; z-index:2; }
+  #impactPrint .ip-hsvg{ position:absolute; inset:0; width:210mm; height:36mm; }
+  #impactPrint .ip-title{ position:absolute; left:21mm; top:15mm; font-size:15pt; font-weight:700; line-height:1.25; color:#000; }
+  #impactPrint .ip-logo{ position:absolute; left:120mm; top:7.2mm; width:49mm; height:auto; }
+  #impactPrint .ip-footer{ position:fixed; bottom:0; left:0; width:210mm; height:31mm; z-index:2; font-family:"Century Gothic", Calibri, Carlito, Arial, sans-serif; color:#000; }
+  #impactPrint .ip-fsvg{ position:absolute; inset:0; width:210mm; height:31mm; }
+  #impactPrint .ip-fline{ position:absolute; left:25.4mm; right:19.6mm; top:7.3mm; border-top:0.6pt solid #000; }
+  #impactPrint .ip-fcol{ position:absolute; top:8.3mm; font-size:8pt; line-height:1.3; white-space:nowrap; }
+  #impactPrint .ip-fl{ font-size:6.8pt; }
+  #impactPrint .ip-f1{ left:26.6mm; } #impactPrint .ip-f2{ left:90.4mm; } #impactPrint .ip-f3{ left:122.9mm; } #impactPrint .ip-f4{ left:155.3mm; }
+  #impactPrint .ip-water{ position:fixed; top:0; left:0; width:210mm; height:297mm; display:flex; align-items:center; justify-content:center; z-index:0; pointer-events:none; }
+  #impactPrint .ip-water img{ width:120mm; height:auto; opacity:.08; }
+  #impactPrint .ip-frame{ width:210mm; table-layout:fixed; border-collapse:collapse; position:relative; z-index:1; }
+  #impactPrint .ip-frame > thead > tr > td, #impactPrint .ip-frame > tfoot > tr > td{ padding:0; }
+  #impactPrint .ip-hspace{ height:42mm; } #impactPrint .ip-fspace{ height:33mm; }
+  #impactPrint .ip-cell{ padding:0 18mm 0 21mm; vertical-align:top; }
+  /* conteúdo: preto, Calibri, pesos 400/700 */
+  #impactPrint .ip-body{ --text-primary:#000; --text-secondary:#1a1a1a; --text-muted:#404040; --hairline:#bfbfbf; --border:#bfbfbf;
+    --status-good:#0b6b31; --status-critical:#b00000; --status-warning-text:#a65200; --brand-ac:#1f4d78; color:#000; }
+  #impactPrint .ip-intro{ font-style:italic; color:#404040; font-size:10.5pt; margin:0 0 4mm; }
+  #impactPrint .kpis{ display:grid !important; grid-template-columns:repeat(6, minmax(0,1fr)) !important; gap:2.5mm !important; margin:0 0 5mm !important; }
+  #impactPrint .kpi{ border:0.6pt solid #bfbfbf !important; border-top:2.2pt solid #1f4d78 !important; border-left:0.6pt solid #bfbfbf !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; padding:1.8mm 2mm !important; break-inside:avoid; }
+  #impactPrint .kpi .label{ font-size:7.5pt !important; font-weight:700 !important; text-transform:uppercase; color:#404040 !important; }
+  #impactPrint .kpi .value{ font-size:13pt !important; font-weight:700 !important; margin:0.8mm 0 0.3mm !important; white-space:nowrap !important; color:#000; }
+  #impactPrint .kpi .value.crit{ color:#b00000 !important; } #impactPrint .kpi .value.good{ color:#0b6b31 !important; } #impactPrint .kpi .value.warn{ color:#a65200 !important; }
+  #impactPrint .kpi .sub{ font-size:7.5pt !important; color:#404040 !important; }
+  #impactPrint .ir-sec{ counter-increment:ipsec; background:transparent !important; border:0 !important; border-top:0.6pt solid #7f7f7f !important; border-radius:0 !important; box-shadow:none !important; padding:2.2mm 0 1mm !important; margin:0 0 4mm !important; }
+  #impactPrint .ip-body{ counter-reset:ipsec; }
+  #impactPrint .ir-sec h3{ font-size:12pt !important; font-weight:700 !important; color:#1f4d78 !important; text-transform:none !important; margin:0 0 2.2mm !important; break-after:avoid; display:flex; align-items:baseline; justify-content:space-between; gap:2mm 6mm; flex-wrap:wrap; }
+  #impactPrint .ir-sec h3::before{ content:counter(ipsec) ". "; white-space:pre; }
+  #impactPrint .ir-sec h3{ justify-content:flex-start; }
+  #impactPrint .ir-h-note{ margin-left:auto; font-size:8.5pt !important; font-weight:400 !important; color:#404040 !important; }
+  #impactPrint .ir-summary{ border-left:2pt solid #1f4d78 !important; background:transparent !important; padding:0.5mm 0 0.5mm 3mm !important; font-size:10pt !important; line-height:1.4 !important; color:#000 !important; break-inside:auto; }
+  #impactPrint .ir-summary.crit{ border-left-color:#b00000 !important; } #impactPrint .ir-summary.good{ border-left-color:#0b6b31 !important; }
+  #impactPrint .ir-summary p{ margin:0 0 1.2mm; }
+  #impactPrint .ir-lead p:first-child{ font-weight:700 !important; }
+  #impactPrint .ir-tw{ overflow:visible !important; margin:0 !important; padding:0 !important; }
+  #impactPrint .ir-table.ir-fixed{ table-layout:fixed; }
+  #impactPrint .ir-table{ width:100% !important; table-layout:auto; border-collapse:collapse; font-size:8.5pt !important; min-width:0 !important; }
+  #impactPrint .ir-table thead{ display:table-header-group; }
+  #impactPrint .ir-table thead th{ background:#1f4d78 !important; color:#fff !important; font-size:7.5pt !important; font-weight:700 !important; text-transform:uppercase; padding:1.3mm 1.6mm !important; border:0 !important; white-space:normal !important; }
+  #impactPrint .ir-table td{ padding:1.2mm 1.6mm !important; color:#000 !important; border-top:0.5pt solid #d9d9d9 !important; vertical-align:top; background:transparent !important; }
+  #impactPrint .ir-table tr.ir-diag td{ border-top:0 !important; font-size:8pt !important; color:#404040 !important; font-style:italic; padding-top:0 !important; padding-bottom:1.6mm !important; }
+  #impactPrint .ir-table tr.ir-main{ break-after:avoid; } #impactPrint .ir-table tr{ break-inside:avoid; }
+  #impactPrint .ir-proj{ font-weight:700 !important; color:#000 !important; }
+  #impactPrint .ir-muted{ font-size:7.5pt !important; color:#404040 !important; }
+  #impactPrint .ir-spi{ font-weight:700 !important; padding:0 1.2mm !important; border-radius:1mm; }
+  #impactPrint .ir-imp-v{ font-weight:700 !important; }
+  #impactPrint .crit{ color:#b00000; } #impactPrint .good{ color:#0b6b31; } #impactPrint .warn{ color:#a65200; }
+  #impactPrint .ir-bar-wrap{ width:12mm !important; height:1.2mm !important; }
+  #impactPrint .ir-neutral{ font-size:9pt !important; color:#000 !important; }
+  #impactPrint .ir-foot{ font-size:7.5pt !important; color:#404040 !important; border-top:0.6pt solid #7f7f7f; padding-top:1.5mm; margin-top:3mm; }
+  #impactPrint .ir-empty{ font-size:10pt; }
+  #impactPrint .ip-intro, #impactPrint .ir-summary, #impactPrint .ir-summary p, #impactPrint .ir-neutral, #impactPrint .ir-foot, #impactPrint .kpi .sub, #impactPrint .ir-diag td, #impactPrint p{ white-space:normal !important; overflow-wrap:anywhere; max-width:100%; }
+  #impactPrint .kpi{ min-width:0; overflow:hidden; }
+  #impactPrint .kpi .label{ white-space:normal !important; line-height:1.15; }
+  #impactPrint .ir-sec h3{ gap:1mm 3mm !important; }
+  #impactPrint .ir-sec h3::before{ margin-right:-1mm; }
+}
 </style>
 </head>
 <body>

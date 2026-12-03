@@ -4603,14 +4603,60 @@ function closeImpactReport(){
   document.body.classList.remove('impact-open');
   try { applyBrand(); } catch (e){}
 }
+// PDF da Análise de impacto no padrão dos documentos da Avalon Homes (AVH-POP): cabeçalho com faixa azul + bloco cinza e a logo
+// da Avalon, rodapé com os dados do relatório, fonte Calibri em preto (nítida no PDF) e a logo da empresa de marca d'água no fundo
+var IMPACT_WATERMARK = { Geral: 'brand/avalon-logo.png', JKA: 'brand/jka-logo.png', Prestige: 'brand/prestige-logo.png' };
+function buildImpactPrint(){
+  var old = document.getElementById('impactPrint'); if (old) old.remove();
+  var src = document.getElementById('impactReport'); if (!src) return null;
+  var body = src.cloneNode(true); body.removeAttribute('id'); body.className = 'ip-body';
+  var head = body.querySelector('.ir-head'); if (head) head.remove();
+  var co = impactState.company;
+  var scope = co === 'Geral' ? 'Geral (JKA + Prestige)' : co;
+  var refW = impactRefDate(impactState.week), prevW = previousWeekOf(impactState.week), refP = prevW ? impactRefDate(prevW) : '';
+  var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+  var intro = document.createElement('p'); intro.className = 'ip-intro';
+  intro.textContent = 'Relatório semanal de impacto no SPI Global — ' + scope + '. Semana ' + impactState.week + (refW ? ' (' + refW + ')' : '')
+    + (prevW ? ', comparada com a semana ' + prevW + (refP ? ' (' + refP + ')' : '') : '') + '. Mostra quais projetos geraram a variação do SPI Global e quanto cada um pesou.';
+  body.insertBefore(intro, body.firstChild);
+  var wrap = document.createElement('div'); wrap.id = 'impactPrint';
+  var wm = IMPACT_WATERMARK[co] || IMPACT_WATERMARK.Geral;
+  wrap.innerHTML =
+    '<div class="ip-water"><img src="' + wm + '" alt=""></div>'
+    + '<div class="ip-header"><svg class="ip-hsvg" viewBox="0 0 210 36" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
+    + '<rect x="0" y="0" width="210" height="8.2" fill="#002060"/>'
+    + '<polygon points="61.6,0.6 210,0.6 210,35.9 89.8,35.9" fill="#000" fill-opacity=".10"/><polygon points="61.3,0.3 210,0.3 210,35.5 89.4,35.5" fill="#000" fill-opacity=".10"/>'
+    + '<polygon points="61,0 210,0 210,35 89,35" fill="#bfbfbf"/></svg>'
+    + '<div class="ip-title">Análise de<br>Impacto SPI</div>'
+    + '<img class="ip-logo" src="brand/avalon-logo-cor.png" alt="Avalon Homes"></div>'
+    + '<div class="ip-footer"><svg class="ip-fsvg" viewBox="0 0 210 31" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
+    + '<polygon points="0,1.4 107.4,1.4 134.6,31 0,31" fill="#000" fill-opacity=".10"/><polygon points="0,1.7 107,1.7 134.2,31 0,31" fill="#000" fill-opacity=".10"/>'
+    + '<polygon points="0,2 106.6,2 133.7,31 0,31" fill="#bfbfbf"/>'
+    + '<polygon points="125.3,22.5 210,22.5 210,31 133.3,31" fill="#002060"/></svg>'
+    + '<div class="ip-fline"></div>'
+    + '<div class="ip-fcol ip-f1"><div>Relatório Semanal</div><div>Análise de Impacto SPI</div></div>'
+    + '<div class="ip-fcol ip-f2"><div class="ip-fl">DATA:</div><div>' + impactEsc(today) + '</div></div>'
+    + '<div class="ip-fcol ip-f3"><div class="ip-fl">SEMANA:</div><div>' + impactEsc(impactState.week + (refW ? ' (' + refW + ')' : '')) + '</div></div>'
+    + '<div class="ip-fcol ip-f4"><div class="ip-fl">EMPRESA:</div><div>' + impactEsc(co === 'Geral' ? 'GERAL (JKA + PRESTIGE)' : co.toUpperCase()) + '</div></div></div>'
+    + '<table class="ip-frame"><thead><tr><td><div class="ip-hspace"></div></td></tr></thead>'
+    + '<tfoot><tr><td><div class="ip-fspace"></div></td></tr></tfoot><tbody><tr><td class="ip-cell"></td></tr></tbody></table>';
+  wrap.querySelector('.ip-cell').appendChild(body);
+  document.body.appendChild(wrap);
+  return wrap;
+}
 function printImpactReport(){
   var oldTitle = document.title;
   // o título vira o nome sugerido do arquivo PDF
   document.title = 'Analise de impacto SPI - ' + impactState.company + ' - ' + impactState.week;
+  var wrap = buildImpactPrint();
   document.body.classList.add('printing-impact');
-  var done = function(){ document.body.classList.remove('printing-impact'); document.title = oldTitle; window.removeEventListener('afterprint', done); };
+  var done = function(){ document.body.classList.remove('printing-impact'); document.title = oldTitle; var w = document.getElementById('impactPrint'); if (w) w.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
-  setTimeout(function(){ window.print(); setTimeout(done, 1500); }, 50);
+  // espera as imagens (logos) carregarem antes de abrir a impressão
+  var imgs = wrap ? [].slice.call(wrap.querySelectorAll('img')) : [];
+  Promise.all(imgs.map(function(im){ return im.complete ? 1 : new Promise(function(r){ im.onload = im.onerror = r; }); })).then(function(){
+    setTimeout(function(){ window.print(); setTimeout(done, 1500); }, 80);
+  });
 }
 function initImpactReport(){
   var btn = document.getElementById('btnImpactReport');
