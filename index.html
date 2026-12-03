@@ -969,6 +969,34 @@ html[data-theme="dark"] .ir-table tr.ir-main td, html[data-theme="dark"] .ir-com
   #impactPrint .ir-neutral{ font-size:9pt !important; color:#000 !important; }
   #impactPrint .ir-foot{ font-size:7.5pt !important; color:#404040 !important; border-top:0.6pt solid #7f7f7f; padding-top:1.5mm; margin-top:3mm; }
   #impactPrint .ir-empty{ font-size:10pt; }
+  /* letras leves e nítidas no PDF: sem negrito falso/sintetizado, negrito só nos títulos das seções e no cabeçalho */
+  #impactPrint, #impactPrint *{ font-synthesis:none !important; text-rendering:geometricPrecision; -webkit-font-smoothing:antialiased; }
+  #impactPrint .ip-body, #impactPrint .ip-body *{ font-weight:400 !important; }
+  #impactPrint .ip-body .ir-sec h3, #impactPrint .ip-body .ir-sec h3 *:not(.ir-h-note){ font-weight:700 !important; }
+  #impactPrint .ip-body{ color:#262626 !important; }
+  #impactPrint .ip-body .ir-table td, #impactPrint .ip-body .ir-summary, #impactPrint .ip-body .kpi .value{ color:#262626 !important; }
+  #impactPrint .ip-body .ir-proj{ color:#000 !important; }
+  #impactPrint .ip-body .kpi .value{ font-size:14pt !important; }
+  #impactPrint .ip-body .kpi .value.crit, #impactPrint .ip-body .ir-table td .crit{ color:#b00000 !important; }
+  #impactPrint .ip-body .kpi .value.good, #impactPrint .ip-body .ir-table td .good{ color:#0b6b31 !important; }
+  #impactPrint .ip-body .ir-spi{ background:transparent !important; padding:0 !important; }
+  #impactPrint .ip-body .ir-spi.crit{ color:#b00000 !important; } #impactPrint .ip-body .ir-spi.warn{ color:#a65200 !important; } #impactPrint .ip-body .ir-spi.good{ color:#0b6b31 !important; }
+  #impactPrint .ip-body .ir-table thead th{ font-weight:400 !important; letter-spacing:.02em !important; }
+  #impactPrint .ip-body .ir-lead p:first-child{ font-size:11pt !important; color:#000 !important; }
+  #impactPrint .ip-title{ font-weight:700; }
+  #impactPrint .ip-body .kpi .value, #impactPrint .ip-body .kpi .label, #impactPrint .ip-body .ir-lead p:first-child, #impactPrint .ip-body .ir-proj,
+  #impactPrint .ip-body .ir-imp-v, #impactPrint .ip-body .ir-spi, #impactPrint .ip-body .ir-table thead th, #impactPrint .ip-body b{ font-weight:400 !important; }
+  /* tamanhos um pouco maiores: no PDF em 100% de zoom o texto pequeno fica borrado */
+  #impactPrint .ip-body .ir-table{ font-size:9.5pt !important; }
+  #impactPrint .ip-body .ir-table tr.ir-diag td{ font-size:8.8pt !important; }
+  #impactPrint .ip-body .ir-muted{ font-size:8.2pt !important; }
+  #impactPrint .ip-body .ir-table thead th{ font-size:8.2pt !important; }
+  #impactPrint .ip-body .kpi .label, #impactPrint .ip-body .kpi .sub{ font-size:8.2pt !important; }
+  #impactPrint .ip-body .ir-summary{ font-size:10.5pt !important; }
+  #impactPrint .ip-body .ir-h-note{ font-size:9pt !important; }
+  #impactPrint .ip-body .ir-neutral{ font-size:9.5pt !important; }
+  #impactPrint .ip-body .ir-foot{ font-size:8.2pt !important; }
+  #impactPrint .ip-fcol{ font-size:8.5pt; } #impactPrint .ip-fl{ font-size:7.5pt; }
   #impactPrint .ip-intro, #impactPrint .ir-summary, #impactPrint .ir-summary p, #impactPrint .ir-neutral, #impactPrint .ir-foot, #impactPrint .kpi .sub, #impactPrint .ir-diag td, #impactPrint p{ white-space:normal !important; overflow-wrap:anywhere; max-width:100%; }
   #impactPrint .kpi{ min-width:0; overflow:hidden; }
   #impactPrint .kpi .label{ white-space:normal !important; line-height:1.15; }
