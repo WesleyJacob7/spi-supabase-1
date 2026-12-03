@@ -4581,7 +4581,7 @@ function fillImpactControls(){
     ['Geral'].concat(impactCompanies()).forEach(function(co){
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-company', co);
       b.className = 'pill' + (co === 'Geral' ? ' all' : '');
-      b.innerHTML = '<span class="dot"></span><span>' + impactEsc(co === 'Geral' ? 'Avalon' : co) + '</span>';
+      b.innerHTML = '<span class="dot"></span><span>' + impactEsc(co === 'Geral' ? 'Todas' : co) + '</span>';
       b.setAttribute('aria-pressed', co === impactState.company ? 'true' : 'false');
       seg.appendChild(b);
     });
