@@ -4259,22 +4259,28 @@ function computeImpact(week, company){
     };
     it.dSpi = (p && c) ? it.spiC - it.spiP : null;
     it.dPP = (p && c) ? Math.round(it.pctC * 100) - Math.round(it.pctP * 100) : null;
-    it.slipImpact = it.kind === 'common' ? -Gp * it.dS / Sc : 0;
-    it.baseImpact = it.kind === 'common' ? it.dB / Sc : 0;
+    // rebaseline puro (baseline e término andaram juntos): não é prazo escorregando nem recuperado
+    it.rebase = it.kind === 'common' && Math.abs(it.dB) > 0.005 && Math.abs(it.dB - it.dS) < 0.05;
+    it.slipImpact = it.kind === 'common' && !it.rebase ? -Gp * it.dS / Sc : 0;
+    it.baseImpact = it.kind === 'common' ? (it.rebase ? it.impact : it.dB / Sc) : 0;
     it.diag = impactDiagnosis(it, Gp);
     res.items.push(it);
   });
   var common = res.items.filter(function(i){ return i.kind === 'common'; });
-  res.slipDays = common.reduce(function(a, i){ return a + Math.max(i.dS, 0); }, 0);
-  res.recDays = common.reduce(function(a, i){ return a + Math.min(i.dS, 0); }, 0);
-  res.slipCount = common.filter(function(i){ return i.dS > 0.005; }).length;
-  res.recCount = common.filter(function(i){ return i.dS < -0.005; }).length;
+  var moved = common.filter(function(i){ return !i.rebase && Math.abs(i.dS) >= 0.05; });
+  res.slipDays = moved.reduce(function(a, i){ return a + Math.max(i.dS, 0); }, 0);
+  res.recDays = moved.reduce(function(a, i){ return a + Math.min(i.dS, 0); }, 0);
+  res.slipCount = moved.filter(function(i){ return i.dS > 0; }).length;
+  res.recCount = moved.filter(function(i){ return i.dS < 0; }).length;
   res.slipPart = common.reduce(function(a, i){ return a + i.slipImpact; }, 0);
   res.basePart = common.reduce(function(a, i){ return a + i.baseImpact; }, 0);
   res.changedBase = common.filter(function(i){ return Math.abs(i.dB) > 0.005; });
   res.entered = res.items.filter(function(i){ return i.kind === 'new'; });
   res.left = res.items.filter(function(i){ return i.kind === 'left'; });
   res.compPart = res.entered.concat(res.left).reduce(function(a, i){ return a + i.impact; }, 0);
+  res.comp = res.entered.concat(res.left).sort(function(a, b){ return Math.abs(b.impact) - Math.abs(a.impact); });
+  // desempenho = só os projetos presentes nas duas semanas (sem o efeito de quem entrou/saiu do cálculo)
+  res.perfPart = common.reduce(function(a, i){ return a + i.impact; }, 0);
   // mudanças de faixa (Bom / Atenção / Crítico) entre as duas semanas, só projetos presentes nas duas
   var bandRank = { good: 0, warn: 1, crit: 2 };
   res.bandChanges = common.filter(function(i){ return statusOf(i.spiP) !== statusOf(i.spiC); }).map(function(i){
@@ -4286,10 +4292,11 @@ function computeImpact(week, company){
   });
   res.worse = common.filter(function(i){ return i.dSpi < -SPI_EPSILON; }).length;
   res.better = common.filter(function(i){ return i.dSpi > SPI_EPSILON; }).length;
-  // direção principal = a da variação do Global (queda, se praticamente estável)
-  var down = res.dG <= SPI_EPSILON;
+  // direção principal = a do desempenho dos projetos acompanhados nas duas semanas (queda, se praticamente estável);
+  // entradas/saídas do cálculo ficam num quadro à parte, porque não são desempenho de prazo
+  var down = res.perfPart <= SPI_EPSILON;
   var EPS = 0.000005;
-  var main = res.items.filter(function(i){ return down ? i.impact < -EPS : i.impact > EPS; }).sort(function(a, b){ return Math.abs(b.impact) - Math.abs(a.impact); });
+  var main = common.filter(function(i){ return down ? i.impact < -EPS : i.impact > EPS; }).sort(function(a, b){ return Math.abs(b.impact) - Math.abs(a.impact); });
   var mainTotal = main.reduce(function(a, i){ return a + i.impact; }, 0);
   var top = [], acc = 0;
   main.forEach(function(i){
@@ -4300,8 +4307,8 @@ function computeImpact(week, company){
   res.gross = mainTotal; // queda (ou alta) bruta: soma só dos projetos que puxaram na direção do Global
   res.topShare = Math.abs(mainTotal) > EPS ? acc / mainTotal : null;
   res.rest = main.slice(top.length);
-  res.opposite = res.items.filter(function(i){ return down ? i.impact > EPS : i.impact < -EPS; }).sort(function(a, b){ return Math.abs(b.impact) - Math.abs(a.impact); });
-  res.neutral = res.items.filter(function(i){ return Math.abs(i.impact) <= EPS; });
+  res.opposite = common.filter(function(i){ return down ? i.impact > EPS : i.impact < -EPS; }).sort(function(a, b){ return Math.abs(b.impact) - Math.abs(a.impact); });
+  res.neutral = common.filter(function(i){ return Math.abs(i.impact) <= EPS; });
   // projetos que mais pesam no SPI Global pelo atraso ACUMULADO (não pela variação da semana):
   // ganho = quanto o Global subiria se o término do projeto voltasse para a baseline (duração do schedule = baseline)
   res.drag = cur.map(function(d){
@@ -4326,7 +4333,7 @@ function computeImpact(week, company){
         spiP: s0 > 0 ? sum(pp, 'baseline_duration') / s0 : null,
         spiC: s1 > 0 ? sum(pc, 'baseline_duration') / s1 : null,
         contrib: list.reduce(function(a, i){ return a + i.impact; }, 0),
-        days: list.reduce(function(a, i){ return a + i.dS; }, 0)
+        days: list.reduce(function(a, i){ return a + (i.rebase ? 0 : i.dS); }, 0)
       };
     }).filter(Boolean);
   }
@@ -4340,25 +4347,35 @@ function impactDiagnosis(it, Gp){
     return 'Saiu do cálculo nesta semana (encerrado ou sem lançamento). Tinha SPI ' + fmtSpi(it.spiP) + ', ' + (it.spiP < Gp ? 'abaixo' : 'acima') + ' do Global — sua saída puxou o Global para ' + (it.impact < 0 ? 'baixo' : 'cima') + '.';
   }
   var parts = [];
-  var pp = it.dPP, ppTxt = (pp > 0 ? '+' : '') + pp + ' p.p.', days = impactDays(it.dS);
+  var pp = it.dPP, ppTxt = (pp > 0 ? '+' : '') + pp + ' p.p.';
+  var dayWord = function(v){ return impactDays(v) + (Math.abs(Math.round(v * 10) / 10) === 1 ? ' dia' : ' dias'); };
+  var days = dayWord(it.dS).replace(/ dias?$/, '');
+  if (Math.abs(it.dB) > 0.005 && Math.abs(it.dB - it.dS) < 0.05){
+    // baseline e término andaram juntos: rebaseline puro, o prazo do projeto não mudou em relação à baseline
+    parts.push('Rebaseline: baseline e término mudaram juntos em ' + dayWord(it.dB) + ' (' + impactNum(it.bP, it.bP % 1 ? 1 : 0) + ' → ' + impactNum(it.bC, it.bC % 1 ? 1 : 0) + ' dias) — o atraso do projeto não mudou'
+      + (pp > 0 ? '; avançou ' + ppTxt : '') + '.');
+    if (it.spiP !== null && it.spiC !== null && statusOf(it.spiP) !== statusOf(it.spiC)) parts.push('Mudou de status: ' + impactStatusLabel(it.spiP) + ' → ' + impactStatusLabel(it.spiC) + '.');
+    return parts.join(' ');
+  }
+  if (Math.abs(it.dS) < 0.05) it = Object.assign({}, it, { dS: 0 });
   if (Math.abs(it.dB) > 0.005){
     parts.push('Baseline alterada de ' + impactNum(it.bP, it.bP % 1 ? 1 : 0) + ' para ' + impactNum(it.bC, it.bC % 1 ? 1 : 0) + ' dias (' + impactDays(it.dB) + ' dias) — rebaseline ' + (it.dB > 0 ? 'aumenta' : 'reduz') + ' o SPI do projeto.');
   }
   if (it.dS > 0.005){
     if (it.pctC >= 0.9){
-      parts.push('Reta final (' + impactPct(it.pctC) + ' concluído): término reprogramado em ' + days + ' dias' + (it.dS >= IMPACT_WEEK_DAYS - 0.5
+      parts.push('Reta final (' + impactPct(it.pctC) + ' concluído): término reprogramado em ' + dayWord(it.dS) + (it.dS >= IMPACT_WEEK_DAYS - 0.5
         ? ' — indica que o saldo final (pendências, punch, retrabalho) foi reprogramado, não baixa produção. Vale perguntar ao PM o que está travando o fechamento.'
         : ' — cauda longa: o fechamento continua se estendendo.'));
     } else if (it.dS >= IMPACT_WEEK_DAYS - 0.5 && pp <= 1){
-      parts.push('Término empurrou ' + days + ' dias (≈ 1 semana útil) com avanço de ' + ppTxt + ': o schedule ficou praticamente parado — o prazo final deslizou o mesmo tanto que o tempo passou.');
+      parts.push('Término empurrou ' + dayWord(it.dS) + ' (≈ 1 semana útil) com avanço de ' + ppTxt + ': o schedule ficou praticamente parado — o prazo final deslizou o mesmo tanto que o tempo passou.');
     } else if (it.bC <= 40 && it.pctC < 0.25){
-      parts.push('Projeto no início (' + impactPct(it.pctC) + '), com baseline curta (' + impactNum(it.bC, 0) + ' dias): ' + days + ' dias já mexem muito no SPI do projeto, mas pesam pouco no Global.');
+      parts.push('Projeto no início (' + impactPct(it.pctC) + '), com baseline curta (' + impactNum(it.bC, 0) + ' dias): ' + dayWord(it.dS) + ' já mexem muito no SPI do projeto, mas pesam pouco no Global.');
     } else if (pp >= 7){
-      parts.push('Avançou bem (' + ppTxt + '), mas abaixo do ritmo que o schedule exigia — o término ainda escorregou ' + days + ' dias.');
+      parts.push('Avançou bem (' + ppTxt + '), mas abaixo do ritmo que o schedule exigia — o término ainda escorregou ' + dayWord(it.dS) + '.');
     } else if (it.dS >= IMPACT_WEEK_DAYS - 0.5){
-      parts.push('Término empurrou ' + days + ' dias (≈ 1 semana útil ou mais) com avanço de só ' + ppTxt + '.');
+      parts.push('Término empurrou ' + dayWord(it.dS) + ' (≈ 1 semana útil ou mais) com avanço de só ' + ppTxt + '.');
     } else {
-      parts.push('Término escorregou ' + days + ' dias, com avanço de ' + ppTxt + '.');
+      parts.push('Término escorregou ' + dayWord(it.dS) + ', com avanço de ' + ppTxt + '.');
     }
   } else if (it.dS < -0.005){
     parts.push('Recuperou ' + impactNum(-it.dS, Math.abs(it.dS) % 1 ? 1 : 0) + (Math.abs(it.dS + 1) < 0.005 ? ' dia' : ' dias') + ' no término' + (pp > 0 ? ', com avanço de ' + ppTxt : '') + '.');
@@ -4374,19 +4391,18 @@ function impactSummaryText(r){
   var t = [];
   var dir = r.dG < -SPI_EPSILON ? 'caiu' : (r.dG > SPI_EPSILON ? 'subiu' : 'ficou praticamente estável');
   t.push('O SPI Global ' + dir + (Math.abs(r.dG) > SPI_EPSILON ? ' de ' + fmtSpi(r.Gp) + ' para ' + fmtSpi(r.Gc) + ' (' + impactSigned(r.dG, 3) + ')' : ' em ' + fmtSpi(r.Gc)) + '.');
-  if (!r.changedBase.length && !r.entered.length && !r.left.length){
+  if (r.comp && r.comp.length){
+    var who2 = [];
+    if (r.entered.length) who2.push((r.entered.length === 1 ? 'entrou ' : 'entraram ') + r.entered.map(function(i){ return i.project; }).join(', '));
+    if (r.left.length) who2.push((r.left.length === 1 ? 'saiu ' : 'saíram ') + r.left.map(function(i){ return i.project; }).join(', '));
+    t.push('Separando o que é desempenho do que é mudança na lista de projetos: os projetos acompanhados nas duas semanas '
+      + (Math.abs(r.perfPart) < 0.00005 ? 'praticamente não mexeram no Global' : (r.perfPart < 0 ? 'puxaram o Global para baixo em ' : 'puxaram o Global para cima em ') + impactSigned(r.perfPart, 4))
+      + ', e a mudança na lista (' + who2.join('; ') + ') somou ' + impactSigned(r.compPart, 4) + '.');
+  }
+  if (!r.changedBase.length && !(r.comp && r.comp.length)){
     t.push('Nenhum projeto entrou ou saiu e nenhuma baseline mudou: a variação vem inteira da mudança na duração prevista dos schedules.');
-  } else {
-    var comp = [];
-    comp.push(impactSigned(r.slipPart, 3) + ' de deslocamento de prazo');
-    if (r.changedBase.length) comp.push(impactSigned(r.basePart, 3) + ' de mudança de baseline (' + r.changedBase.map(function(i){ return i.project; }).join(', ') + ')');
-    if (r.entered.length || r.left.length){
-      var who = [];
-      if (r.entered.length) who.push('entraram: ' + r.entered.map(function(i){ return i.project; }).join(', '));
-      if (r.left.length) who.push('saíram: ' + r.left.map(function(i){ return i.project; }).join(', '));
-      comp.push(impactSigned(r.compPart, 4) + ' de projetos que entraram/saíram (' + who.join('; ') + ')');
-    }
-    t.push('Composição da variação: ' + comp.join(', ') + '.');
+  } else if (r.changedBase.length){
+    t.push('Dentro do desempenho: ' + impactSigned(r.slipPart, 4) + ' de deslocamento de prazo e ' + impactSigned(r.basePart, 4) + ' de rebaseline/mudança de baseline (' + r.changedBase.map(function(i){ return i.project; }).join(', ') + ').');
   }
   var net = r.slipDays + r.recDays;
   t.push('Somando os projetos, os términos empurraram ' + impactDays(r.slipDays) + ' dias (' + r.slipCount + ' projeto' + (r.slipCount === 1 ? '' : 's') + ')'
@@ -4402,7 +4418,7 @@ function impactSummaryText(r){
     t.push('Nenhum projeto mudou de status (Bom / Atenção / Crítico) em relação à semana anterior.');
   }
   if (r.top.length && r.topShare !== null){
-    t.push((r.top.length === 1 ? 'O projeto abaixo responde' : 'Os ' + r.top.length + ' projetos abaixo respondem') + ' por cerca de ' + Math.round(Math.abs(r.topShare) * 100) + '% da ' + (r.down ? 'queda' : 'alta') + '.');
+    t.push((r.top.length === 1 ? 'O projeto abaixo responde' : 'Os ' + r.top.length + ' projetos abaixo respondem') + ' por cerca de ' + Math.round(Math.abs(r.topShare) * 100) + '% da ' + (r.down ? 'queda' : 'alta') + ' por desempenho.');
   }
   return t;
 }
@@ -4416,7 +4432,7 @@ function renderImpactReport(){
   h += '<header class="ir-head"><div><div class="ir-eyebrow">Análise de impacto no SPI</div><h2 class="ir-title">' + impactEsc(scopeName) + '</h2>'
     + '<div class="ir-sub">Semana ' + impactEsc(r.week) + (impactRefDate(r.week) ? ' (' + impactRefDate(r.week) + ')' : '')
     + (r.prevWeek ? ' comparada com ' + impactEsc(r.prevWeek) + (impactRefDate(r.prevWeek) ? ' (' + impactRefDate(r.prevWeek) + ')' : '') : '') + '</div></div>'
-    + '<div class="ir-gen">Gerado em ' + impactEsc(new Date().toLocaleDateString('pt-BR')) + '</div></header>';
+    + '<div class="ir-gen">Gerado em ' + impactEsc(new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })) + '</div></header>';
   if (r.dG === null){
     box.innerHTML = h + '<p class="ir-empty">' + (r.prevWeek ? 'Não há lançamentos ' + (showCo ? '' : 'de ' + impactEsc(r.company) + ' ') + 'nas duas semanas para comparar.' : 'Não há semana anterior a ' + impactEsc(r.week) + ' para comparar.') + '</p>';
     return;
@@ -4426,13 +4442,15 @@ function renderImpactReport(){
   h += '<section class="kpis">'
     + kpi('SPI ' + impactEsc(r.prevWeek), fmtSpi(r.Gp), statusOf(r.Gp), impactStatusLabel(r.Gp))
     + kpi('SPI ' + impactEsc(r.week), fmtSpi(r.Gc), statusOf(r.Gc), impactStatusLabel(r.Gc) + ' · ' + r.curCount + ' projeto' + (r.curCount === 1 ? '' : 's'))
-    + kpi('Variação', impactSigned(r.dG, 3), dCls, fmtPctChange(r.dG, r.Gp))
+    + kpi('Variação', impactSigned(r.dG, 3), dCls, fmtPctChange(r.dG, r.Gp) + (r.comp && r.comp.length ? ' · desempenho ' + impactSigned(r.perfPart, 3) : ''))
     + kpi('Términos empurrados', impactDays(r.slipDays) + ' dias', r.slipDays > 0 ? 'crit' : '', r.slipCount + ' projeto' + (r.slipCount === 1 ? '' : 's'))
     + kpi('Recuperados', impactDays(r.recDays) + ' dias', r.recDays < 0 ? 'good' : '', r.recCount + ' projeto' + (r.recCount === 1 ? '' : 's'))
     + kpi('SPI dos projetos', r.worse + (r.worse === 1 ? ' piorou' : ' pioraram'), '', r.better + (r.better === 1 ? ' melhorou' : ' melhoraram'))
     + '</section>';
   h += '<section class="ir-sec"><h3>O que gerou a variação</h3><div class="ir-summary ir-lead ' + dCls + '">' + impactSummaryText(r).map(function(p){ return '<p>' + impactEsc(p) + '</p>'; }).join('') + '</div></section>';
-  var maxAbs = r.items.reduce(function(a, i){ return Math.max(a, Math.abs(i.impact)); }, 0) || 1;
+  // escala das barras: só os projetos acompanhados nas duas semanas (entradas/saídas têm o próprio quadro e escala)
+  var maxAbs = r.items.filter(function(i){ return i.kind === 'common'; }).reduce(function(a, i){ return Math.max(a, Math.abs(i.impact)); }, 0) || 1;
+  var maxComp = (r.comp || []).reduce(function(a, i){ return Math.max(a, Math.abs(i.impact)); }, 0) || 1;
   var table = function(list, withDiag, opp){
     var s = '<div class="ir-tw"><table class="ir-table ir-fixed"><colgroup><col style="width:27%"><col style="width:15%"><col style="width:8%"><col style="width:11%"><col style="width:8%">' + (opp ? '<col style="width:17%"><col style="width:14%">' : '<col style="width:22%"><col style="width:9%">') + '</colgroup><thead><tr><th>Projeto</th><th class="num">SPI</th><th class="num">Δ SPI</th><th class="num">% avanço</th><th class="num">Término</th><th class="ir-imp-h">Impacto no Global</th><th class="num">' + (opp ? 'Compensou' : '% da ' + (r.down ? 'queda' : 'alta')) + '</th></tr></thead><tbody>';
     list.forEach(function(i){
@@ -4441,7 +4459,7 @@ function renderImpactReport(){
         : fmtSpi(i.spiP) + ' <span class="ir-muted">→</span> <span class="ir-spi ' + statusOf(i.spiC) + '">' + fmtSpi(i.spiC) + '</span>');
       var dSpi = i.dSpi === null ? '—' : '<span class="' + (i.dSpi < -SPI_EPSILON ? 'crit' : (i.dSpi > SPI_EPSILON ? 'good' : '')) + '">' + impactSigned(i.dSpi, 3) + '</span>';
       var pct = i.kind === 'common' ? impactPct(i.pctP) + ' → ' + impactPct(i.pctC) + '<div class="ir-muted">' + (i.dPP > 0 ? '+' : '') + i.dPP + ' p.p.</div>' : impactPct(i.kind === 'new' ? i.pctC : i.pctP);
-      var term = i.kind === 'common' ? (Math.abs(i.dS) > 0.005 ? '<span class="' + (i.dS > 0 ? 'crit' : 'good') + '">' + impactDays(i.dS) + ' d</span>' : '0 d') : '—';
+      var term = i.kind === 'common' ? (i.rebase ? '<span class="ir-muted">rebaseline</span>' : Math.abs(i.dS) >= 0.05 ? '<span class="' + (i.dS > 0 ? 'crit' : 'good') + '">' + impactDays(i.dS) + ' d</span>' : '0 d') : '—';
       var w = Math.max(2, Math.round(Math.abs(i.impact) / maxAbs * 100));
       var share = Math.abs(r.gross) > 0.000005 ? (opp ? Math.abs(Math.round(i.impact / r.gross * 100)) + '% da ' + (r.down ? 'queda' : 'alta') : Math.round(i.impact / r.gross * 100) + '%') : '—';
       s += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(i.project) + '</div>' + (showCo ? '<div class="ir-muted">' + impactEsc(i.company) + '</div>' : '') + '</td>'
@@ -4453,7 +4471,7 @@ function renderImpactReport(){
     return s + '</tbody></table></div>';
   };
   if (r.top.length){
-    h += '<section class="ir-sec"><h3>' + (r.down ? 'Projetos que puxaram a queda' : 'Projetos que puxaram a alta') + '</h3>' + table(r.top, true) + '</section>';
+    h += '<section class="ir-sec"><h3>' + (r.down ? 'Projetos que puxaram a queda' : 'Projetos que puxaram a alta') + (r.comp && r.comp.length ? ' <span class="ir-h-note">desempenho · projetos acompanhados nas duas semanas</span>' : '') + '</h3>' + table(r.top, true) + '</section>';
   }
   if (r.rest.length){
     var restSum = r.rest.reduce(function(a, i){ return a + i.impact; }, 0);
@@ -4461,7 +4479,20 @@ function renderImpactReport(){
   }
   if (r.opposite.length){
     var oppSum = r.opposite.reduce(function(a, i){ return a + i.impact; }, 0);
-    h += '<section class="ir-sec"><h3>' + (r.down ? 'Compensaram parcialmente (puxaram para cima)' : 'Puxaram para baixo') + ' <span class="ir-h-note">' + impactSigned(oppSum, 4) + (Math.abs(r.gross) > 0.000005 ? ' · compensaram ' + Math.abs(Math.round(oppSum / r.gross * 100)) + '% da ' + (r.down ? 'queda' : 'alta') + ': sem eles, o Global teria ' + (r.down ? 'caído ' : 'subido ') + impactSigned(r.gross, 3) + ' em vez de ' + impactSigned(r.dG, 3) : '') + '</span></h3>' + table(r.opposite, true, true) + '</section>';
+    h += '<section class="ir-sec"><h3>' + (r.down ? 'Compensaram parcialmente (puxaram para cima)' : 'Puxaram para baixo') + ' <span class="ir-h-note">' + impactSigned(oppSum, 4) + (Math.abs(r.gross) > 0.000005 ? ' · compensaram ' + Math.abs(Math.round(oppSum / r.gross * 100)) + '% da ' + (r.down ? 'queda' : 'alta') + ': sem eles, o desempenho teria ' + (r.down ? 'derrubado ' : 'subido ') + 'o Global em ' + impactSigned(r.gross, 3) + ' em vez de ' + impactSigned(r.perfPart, 3) : '') + '</span></h3>' + table(r.opposite, true, true) + '</section>';
+  }
+  if (r.comp && r.comp.length){
+    h += '<section class="ir-sec"><h3>Entraram / saíram do cálculo <span class="ir-h-note">' + impactSigned(r.compPart, 4) + ' no Global · não é desempenho de prazo</span></h3>'
+      + '<div class="ir-tw"><table class="ir-table ir-compact"><thead><tr><th>Projeto</th><th>Movimento</th><th class="num">SPI</th><th class="num">% avanço</th><th class="ir-imp-h">Impacto no Global</th></tr></thead><tbody>';
+    r.comp.forEach(function(i){
+      var spi = i.kind === 'new' ? i.spiC : i.spiP, w = Math.max(2, Math.round(Math.abs(i.impact) / maxComp * 100));
+      h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(i.project) + '</div>' + (showCo ? '<div class="ir-muted">' + impactEsc(i.company) + '</div>' : '') + '</td>'
+        + '<td class="nw">' + (i.kind === 'new' ? 'Entrou' : 'Saiu (encerrado ou sem lançamento)') + '</td>'
+        + '<td class="num"><span class="ir-spi ' + statusOf(spi) + '">' + fmtSpi(spi) + '</span></td><td class="num">' + impactPct(i.kind === 'new' ? i.pctC : i.pctP) + '</td>'
+        + '<td class="ir-imp"><div class="ir-bar-wrap"><span class="ir-bar ' + (i.impact < 0 ? 'crit' : 'good') + '" style="width:' + w + '%"></span></div><span class="ir-imp-v ' + (i.impact < 0 ? 'crit' : 'good') + '">' + impactSigned(i.impact, 4) + '</span></td></tr>'
+        + '<tr class="ir-diag"><td colspan="5">' + impactEsc(i.diag) + '</td></tr>';
+    });
+    h += '</tbody></table></div></section>';
   }
   if (r.byCompany && r.byCompany.length > 1){
     h += '<section class="ir-sec"><h3>Por empresa</h3><div class="ir-tw"><table class="ir-table ir-compact"><thead><tr><th>Empresa</th><th class="num">Projetos</th><th class="num">SPI ' + impactEsc(r.prevWeek) + '</th><th class="num">SPI ' + impactEsc(r.week) + '</th><th class="num">Términos (dias)</th></tr></thead><tbody>';
