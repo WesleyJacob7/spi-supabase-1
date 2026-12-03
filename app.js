@@ -4913,7 +4913,8 @@ function escapeHtmlEvo(v){ return String(v === null || v === undefined ? '' : v)
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
 })();
 /* marca da empresa: só quando a visão é de uma empresa (site da empresa ou filtro de uma só); visão geral fica neutra */
-var BRAND = { JKA: ['JKA', 'CONSTRUCTION INC.', 'brand/jka-simbolo-branco.png'], Prestige: ['PRESTIGE', 'CONSTRUCTION GROUP', 'brand/prestige-simbolo-branco.png'] };
+var BRAND = { JKA: ['JKA', 'CONSTRUCTION INC.', 'brand/jka-simbolo-branco.png'], Prestige: ['PRESTIGE', 'CONSTRUCTION GROUP', 'brand/prestige-simbolo-branco.png'],
+  Avalon: ['AVALON', 'HOMES', 'brand/avalon-simbolo-branco.png'] };   // Avalon Homes: gestão das obras das duas empresas (visão com todas as empresas)
 var shellTxt0 = null;
 function applyBrand(){
   var co = currentUserCompanyScope || null;
@@ -4925,6 +4926,8 @@ function applyBrand(){
     if (Object.keys(all).length > 1) co = Array.from(state.companies)[0];
   }
   if (!BRAND[co]) co = null;
+  // todas as empresas (sem filtro de uma empresa só): marca da Avalon Homes, que faz a gestão das obras da JKA e da Prestige
+  if (!co && !currentUserCompanyScope && !(window.SPI_FORCED_VIEW && BRAND[window.SPI_FORCED_VIEW])) co = 'Avalon';
   var root = document.documentElement;
   if (co) root.setAttribute('data-co', co); else root.removeAttribute('data-co');
   var t = document.querySelector('.shellbar .sb-title'), sub = document.querySelector('.shellbar .sb-sub');
