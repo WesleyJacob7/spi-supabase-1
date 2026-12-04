@@ -4347,10 +4347,10 @@ function computeImpact(week, company){
   res.dragTop = res.drag.slice(0, 10);
   var topGap = res.dragTop.reduce(function(a, x){ return a + x.gap; }, 0);
   res.dragTopGlobal = Sc - topGap > 0 ? Bc / (Sc - topGap) : null;
-  // reta final: projetos com 97% ou mais de físico — quanto o Global mudaria se já estivessem concluídos (saíssem do cálculo).
+  // reta final: projetos Críticos com 97% ou mais de físico — quanto o Global mudaria se já estivessem concluídos (saíssem do cálculo).
   // Contribuição de cada um = (Global atual × duração do schedule − baseline) ÷ (Σ duração − Σ duração dos projetos da reta final):
   // é aditiva, então a soma das contribuições é exatamente a variação do Global sem esses projetos.
-  var tailRows = cur.filter(function(d){ return Math.round((Number(d.pct_complete) || 0) * 100) >= IMPACT_TAIL_PCT; });
+  var tailRows = cur.filter(function(d){ return Math.round((Number(d.pct_complete) || 0) * 100) >= IMPACT_TAIL_PCT && statusOf(Number(d.spi)) === 'crit'; });
   var tB = sum(tailRows, 'baseline_duration'), tS = sum(tailRows, 'schedule_duration');
   res.tail = null;
   if (tailRows.length && Sc - tS > 0){
@@ -4623,8 +4623,8 @@ function renderImpactReport(){
   if (r.tail){
     var T = r.tail;
     var tCls = T.show > 0.0005 ? 'good' : (T.show < -0.0005 ? 'crit' : '');
-    h += '<section class="ir-sec"><h3>Reta final — projetos com ' + IMPACT_TAIL_PCT + '% ou mais <span class="ir-h-note">' + T.count + ' projeto' + (T.count === 1 ? '' : 's') + ' · ' + impactDays(T.gap) + ' dias de atraso no término</span></h3>'
-      + '<div class="ir-summary"><p>Projetos que chegam ao fim e não fecham os últimos ' + (100 - IMPACT_TAIL_PCT) + '%: continuam no cálculo com o atraso já consolidado. '
+    h += '<section class="ir-sec"><h3>Reta final — projetos críticos com ' + IMPACT_TAIL_PCT + '% ou mais <span class="ir-h-note">' + T.count + ' projeto' + (T.count === 1 ? '' : 's') + ' · ' + impactDays(T.gap) + ' dias de atraso no término</span></h3>'
+      + '<div class="ir-summary"><p>Projetos em status Crítico que chegam ao fim e não fecham os últimos ' + (100 - IMPACT_TAIL_PCT) + '%: continuam no cálculo com o atraso já consolidado. '
       + 'Se ' + (T.count === 1 ? 'este projeto já estivesse concluído' : 'estes ' + T.count + ' projetos já estivessem concluídos') + ' (fora do cálculo), o SPI Global ' + (showCo ? '' : 'de ' + impactEsc(r.company) + ' ')
       + 'iria de ' + fmtSpi(r.Gc) + ' para <b>' + fmtSpi(T.Gt) + '</b> (<span class="' + tCls + '">' + impactSigned(T.show, 3) + '</span>).'
       + (T.stuckCount ? ' ' + T.stuckCount + ' de ' + T.count + ' não avançaram o físico desde a semana anterior.' : '') + '</p></div>';
@@ -4646,7 +4646,7 @@ function renderImpactReport(){
       });
     });
     h += '<tr class="ir-group"><td colspan="5"><b>Total</b> <span class="ir-muted">· SPI Global ' + fmtSpi(r.Gc) + ' → ' + fmtSpi(T.Gt) + '</span></td><td class="num"><b class="' + tCls + '">' + impactSigned(T.show, 3) + '</b></td></tr>';
-    h += '</tbody></table></div><p class="ir-muted" style="margin:6px 0 0">"Impacto no Global se concluído" = parte de cada projeto na variação do SPI Global se todos os projetos da reta final saíssem do cálculo; a soma é a variação total. "Físico parado" = semanas seguidas, antes desta, com o mesmo % de avanço. Projetos com SPI abaixo do Global puxam o Global para baixo enquanto não são concluídos.</p></section>';
+    h += '</tbody></table></div><p class="ir-muted" style="margin:6px 0 0">"Impacto no Global se concluído" = parte de cada projeto na variação do SPI Global se todos os projetos críticos da reta final saíssem do cálculo; a soma é a variação total. "Físico parado" = semanas seguidas, antes desta, com o mesmo % de avanço. Projetos com SPI abaixo do Global puxam o Global para baixo enquanto não são concluídos.</p></section>';
   }
   if (r.neutral.length){
     // projetos cujo término e baseline não mudaram desde a semana anterior: não mexeram na VARIAÇÃO do Global nesta semana,
