@@ -4740,7 +4740,8 @@ function bdCountCell(list, kind, key, tbody, tr, cols){
       var lr = document.createElement('tr'); lr.className = 'bd-list-row';
       var ltd = document.createElement('td'); ltd.colSpan = cols;
       var box = document.createElement('div'); box.className = 'bd-list';
-      list.slice().sort(function(a, c){ return (Number(a.spi) || 0) - (Number(c.spi) || 0) || String(a.project).localeCompare(String(c.project)); }).forEach(function(d){
+      // na lista da faixa: agrupado por empresa (JKA, depois Prestige) e, dentro de cada empresa, menor SPI primeiro
+      list.slice().sort(function(a, c){ return (kind === 'band' ? String(a.company || '').localeCompare(String(c.company || '')) : 0) || (Number(a.spi) || 0) - (Number(c.spi) || 0) || String(a.project).localeCompare(String(c.project)); }).forEach(function(d){
         var li = document.createElement('div'); li.className = 'bd-li';
         var nm = document.createElement('button'); nm.type = 'button'; nm.className = 'bd-name'; nm.textContent = d.project;
         nm.title = 'Ver o histórico de SPI de ' + d.project;
