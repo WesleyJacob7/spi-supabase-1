@@ -4347,6 +4347,40 @@ function computeImpact(week, company){
   res.dragTop = res.drag.slice(0, 10);
   var topGap = res.dragTop.reduce(function(a, x){ return a + x.gap; }, 0);
   res.dragTopGlobal = Sc - topGap > 0 ? Bc / (Sc - topGap) : null;
+  // reta final: projetos com 97% ou mais de físico — quanto o Global mudaria se já estivessem concluídos (saíssem do cálculo).
+  // Contribuição de cada um = (Global atual × duração do schedule − baseline) ÷ (Σ duração − Σ duração dos projetos da reta final):
+  // é aditiva, então a soma das contribuições é exatamente a variação do Global sem esses projetos.
+  var tailRows = cur.filter(function(d){ return Math.round((Number(d.pct_complete) || 0) * 100) >= IMPACT_TAIL_PCT; });
+  var tB = sum(tailRows, 'baseline_duration'), tS = sum(tailRows, 'schedule_duration');
+  res.tail = null;
+  if (tailRows.length && Sc - tS > 0){
+    var Gt = (Bc - tB) / (Sc - tS);
+    var r3t = function(v){ return Math.round(v * 1000) / 1000; };
+    var titems = tailRows.map(function(d){
+      var b = Number(d.baseline_duration) || 0, sd = Number(d.schedule_duration) || 0;
+      return { project: d.project, company: d.company, spi: Number(d.spi), pct: Number(d.pct_complete), b: b, s: sd, gap: sd - b,
+        contrib: (Gc * sd - b) / (Sc - tS), stuck: impactWeeksStuck(d.project, week, company) };
+    });
+    // números com 3 casas que fecham a soma (maior resto vai para o maior impacto)
+    var tShow = r3t(r3t(Gt) - r3t(Gc));
+    titems.forEach(function(x){ x.show = r3t(x.contrib); });
+    var resid = r3t(tShow - titems.reduce(function(a, x){ return a + x.show; }, 0));
+    if (Math.abs(resid) >= 0.0005){
+      var big = titems.slice().sort(function(a, b){ return Math.abs(b.contrib) - Math.abs(a.contrib); })[0];
+      big.show = r3t(big.show + resid);
+    }
+    var groups = impactCompanies().map(function(co){
+      var list = titems.filter(function(x){ return x.company === co; }).sort(function(a, b){ return b.show - a.show || b.pct - a.pct || a.project.localeCompare(b.project); });
+      if (!list.length) return null;
+      var pc = cur.filter(function(d){ return d.company === co; });
+      var cB = sum(pc, 'baseline_duration'), cS = sum(pc, 'schedule_duration');
+      var lB = list.reduce(function(a, x){ return a + x.b; }, 0), lS = list.reduce(function(a, x){ return a + x.s; }, 0);
+      return { company: co, items: list, show: r3t(list.reduce(function(a, x){ return a + x.show; }, 0)),
+        spiCo: cS > 0 ? cB / cS : null, spiCoWithout: cS - lS > 0 ? (cB - lB) / (cS - lS) : null, countCo: pc.length };
+    }).filter(Boolean);
+    res.tail = { Gt: Gt, show: tShow, count: titems.length, groups: groups, gap: titems.reduce(function(a, x){ return a + Math.max(x.gap, 0); }, 0),
+      stuckCount: titems.filter(function(x){ return x.stuck >= 1; }).length };
+  }
   if (company === 'Geral'){
     res.byCompany = impactCompanies().map(function(co){
       var list = res.items.filter(function(i){ return i.company === co; });
@@ -4363,6 +4397,20 @@ function computeImpact(week, company){
     }).filter(Boolean);
   }
   return res;
+}
+var IMPACT_TAIL_PCT = 97;
+// semanas seguidas, antes da semana analisada, em que o % físico do projeto ficou igual ao atual (não avançou)
+function impactWeeksStuck(project, week, company){
+  var idx = weeks.indexOf(week); if (idx < 0) return 0;
+  var rowOf = function(w){ return impactRows(w, company).filter(function(d){ return d.project === project; })[0]; };
+  var cur = rowOf(week); if (!cur) return 0;
+  var p = Math.round((Number(cur.pct_complete) || 0) * 100), n = 0;
+  for (var i = idx - 1; i >= 0; i--){
+    var d = rowOf(weeks[i]);
+    if (!d || Math.round((Number(d.pct_complete) || 0) * 100) !== p) break;
+    n++;
+  }
+  return n;
 }
 function impactDiagnosis(it, Gp){
   if (it.kind === 'new'){
@@ -4571,6 +4619,34 @@ function renderImpactReport(){
         + '<tr class="ir-diag"><td colspan="7">' + impactEsc(note) + '</td></tr>';
     });
     h += '</tbody></table></div><p class="ir-muted" style="margin:6px 0 0">"Global sem o atraso" = quanto o SPI Global subiria só com este projeto no prazo. "Na semana" = quanto o término andou desde a semana anterior.</p></section>';
+  }
+  if (r.tail){
+    var T = r.tail;
+    var tCls = T.show > 0.0005 ? 'good' : (T.show < -0.0005 ? 'crit' : '');
+    h += '<section class="ir-sec"><h3>Reta final — projetos com ' + IMPACT_TAIL_PCT + '% ou mais <span class="ir-h-note">' + T.count + ' projeto' + (T.count === 1 ? '' : 's') + ' · ' + impactDays(T.gap) + ' dias de atraso no término</span></h3>'
+      + '<div class="ir-summary"><p>Projetos que chegam ao fim e não fecham os últimos ' + (100 - IMPACT_TAIL_PCT) + '%: continuam no cálculo com o atraso já consolidado. '
+      + 'Se ' + (T.count === 1 ? 'este projeto já estivesse concluído' : 'estes ' + T.count + ' projetos já estivessem concluídos') + ' (fora do cálculo), o SPI Global ' + (showCo ? '' : 'de ' + impactEsc(r.company) + ' ')
+      + 'iria de ' + fmtSpi(r.Gc) + ' para <b>' + fmtSpi(T.Gt) + '</b> (<span class="' + tCls + '">' + impactSigned(T.show, 3) + '</span>).'
+      + (T.stuckCount ? ' ' + T.stuckCount + ' de ' + T.count + ' não avançaram o físico desde a semana anterior.' : '') + '</p></div>';
+    var maxT = 0; T.groups.forEach(function(g){ g.items.forEach(function(x){ maxT = Math.max(maxT, Math.abs(x.show)); }); }); maxT = maxT || 1;
+    h += '<div class="ir-tw"><table class="ir-table ir-fixed"><colgroup><col style="width:30%"><col style="width:10%"><col style="width:10%"><col style="width:13%"><col style="width:14%"><col style="width:23%"></colgroup>'
+      + '<thead><tr><th>Projeto</th><th class="num">SPI</th><th class="num">% avanço</th><th class="num">Atraso no término</th><th class="num">Físico parado</th><th class="ir-imp-h">Impacto no Global se concluído</th></tr></thead><tbody>';
+    T.groups.forEach(function(g){
+      h += '<tr class="ir-group"><td colspan="5"><b>' + impactEsc(g.company) + '</b> <span class="ir-muted">· ' + g.items.length + ' projeto' + (g.items.length === 1 ? '' : 's')
+        + (showCo && g.spiCo !== null && g.spiCoWithout !== null ? ' · SPI ' + impactEsc(g.company) + ' ' + fmtSpi(g.spiCo) + ' → ' + fmtSpi(g.spiCoWithout) + ' sem eles' : '') + '</span></td>'
+        + '<td class="num"><b class="' + (g.show > 0.0005 ? 'good' : (g.show < -0.0005 ? 'crit' : '')) + '">' + impactSigned(g.show, 3) + '</b></td></tr>';
+      g.items.forEach(function(x){
+        var w = Math.max(2, Math.round(Math.abs(x.show) / maxT * 100)), c = x.show < 0 ? 'crit' : 'good';
+        var gapTxt = x.gap > 0.005 ? '<span class="crit">' + impactDays(x.gap) + ' d</span>' : (x.gap < -0.005 ? '<span class="good">' + impactDays(x.gap) + ' d</span>' : '0 d');
+        var stuckTxt = x.stuck >= 1 ? '<span class="crit">' + x.stuck + ' sem.</span>' : '<span class="ir-muted">avançou</span>';
+        h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(x.project) + '</div>' + impactSubline(x, false) + '</td>'
+          + '<td class="num"><span class="ir-spi ' + statusOf(x.spi) + '">' + fmtSpi(x.spi) + '</span></td><td class="num">' + impactPct(x.pct) + '</td>'
+          + '<td class="num nw">' + gapTxt + '</td><td class="num nw">' + stuckTxt + '</td>'
+          + '<td class="ir-imp"><div class="ir-bar-wrap"><span class="ir-bar ' + c + '" style="width:' + w + '%"></span></div><span class="ir-imp-v ' + c + '">' + impactSigned(x.show, 3) + '</span></td></tr>';
+      });
+    });
+    h += '<tr class="ir-group"><td colspan="5"><b>Total</b> <span class="ir-muted">· SPI Global ' + fmtSpi(r.Gc) + ' → ' + fmtSpi(T.Gt) + '</span></td><td class="num"><b class="' + tCls + '">' + impactSigned(T.show, 3) + '</b></td></tr>';
+    h += '</tbody></table></div><p class="ir-muted" style="margin:6px 0 0">"Impacto no Global se concluído" = parte de cada projeto na variação do SPI Global se todos os projetos da reta final saíssem do cálculo; a soma é a variação total. "Físico parado" = semanas seguidas, antes desta, com o mesmo % de avanço. Projetos com SPI abaixo do Global puxam o Global para baixo enquanto não são concluídos.</p></section>';
   }
   if (r.neutral.length){
     // projetos cujo término e baseline não mudaram desde a semana anterior: não mexeram na VARIAÇÃO do Global nesta semana,
