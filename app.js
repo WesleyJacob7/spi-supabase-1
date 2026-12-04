@@ -4627,7 +4627,7 @@ function renderImpactReport(){
       + '<div class="ir-summary"><p>Projetos em status Crítico que chegam ao fim e não fecham os últimos ' + (100 - IMPACT_TAIL_PCT) + '%: continuam no cálculo com o atraso já consolidado. '
       + 'Se ' + (T.count === 1 ? 'este projeto já estivesse concluído' : 'estes ' + T.count + ' projetos já estivessem concluídos') + ' (fora do cálculo), o SPI Global ' + (showCo ? '' : 'de ' + impactEsc(r.company) + ' ')
       + 'iria de ' + fmtSpi(r.Gc) + ' para <b>' + fmtSpi(T.Gt) + '</b> (<span class="' + tCls + '">' + impactSigned(T.show, 3) + '</span>).'
-      + (T.stuckCount ? ' ' + T.stuckCount + ' de ' + T.count + ' não avançaram o físico desde a semana anterior.' : '') + '</p></div>';
+      + (T.stuckCount ? ' ' + (T.count === 1 ? 'Ele não avançou' : T.stuckCount + ' de ' + T.count + (T.stuckCount === 1 ? ' não avançou' : ' não avançaram')) + ' o físico desde a semana anterior.' : '') + '</p></div>';
     var maxT = 0; T.groups.forEach(function(g){ g.items.forEach(function(x){ maxT = Math.max(maxT, Math.abs(x.show)); }); }); maxT = maxT || 1;
     h += '<div class="ir-tw"><table class="ir-table ir-fixed"><colgroup><col style="width:30%"><col style="width:10%"><col style="width:10%"><col style="width:13%"><col style="width:14%"><col style="width:23%"></colgroup>'
       + '<thead><tr><th>Projeto</th><th class="num">SPI</th><th class="num">% avanço</th><th class="num">Atraso no término</th><th class="num">Físico parado</th><th class="ir-imp-h">Impacto no Global se concluído</th></tr></thead><tbody>';
