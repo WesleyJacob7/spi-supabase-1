@@ -4762,6 +4762,119 @@ function printImpactReport(){
     setTimeout(function(){ window.print(); setTimeout(done, 1500); }, 80);
   });
 }
+
+/* Anotações da reunião (só admin): itens levantados na reunião para fazer/atualizar antes da próxima — tabela meeting_notes */
+var meetingNotes = [], meetingNoteEditId = null;
+function mnEsc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function mnDate(ts){ if (!ts) return ''; var d = new Date(ts); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }); }
+async function loadMeetingNotes(){
+  if (!supabaseClient) return;
+  try {
+    var res = await supabaseClient.from('meeting_notes').select('*').order('created_at', { ascending: true });
+    if (res.error) throw res.error;
+    meetingNotes = res.data || [];
+  } catch (e){ console.warn('meeting_notes', e); }
+  renderMeetingNotes();
+}
+function updateMeetingNotesBadge(){
+  var b = document.getElementById('meetingNotesBadge'); if (!b) return;
+  var n = meetingNotes.filter(function(x){ return !x.done; }).length;
+  b.textContent = n; b.hidden = !n;
+}
+function meetingNoteProjectOptions(){
+  var sel = document.getElementById('meetingNoteProject'); if (!sel) return;
+  var cur = sel.value;
+  var lastWeek = weeks.length ? weeks[weeks.length - 1] : null;
+  var byP = {};
+  DATA.forEach(function(d){ if (!isHiddenRow(d) && (!lastWeek || d.week === lastWeek)) byP[d.project] = d.company; });
+  meetingNotes.forEach(function(x){ if (x.project && !byP[x.project]) byP[x.project] = x.company || ''; });
+  var names = Object.keys(byP).sort(function(a, b){ return (reportCompanyRank(byP[a]) - reportCompanyRank(byP[b])) || a.localeCompare(b); });
+  sel.innerHTML = '<option value="">Geral (sem projeto)</option>' + names.map(function(n){ return '<option value="' + mnEsc(n) + '" data-co="' + mnEsc(byP[n]) + '">' + mnEsc(n) + (byP[n] ? ' — ' + mnEsc(byP[n]) : '') + '</option>'; }).join('');
+  sel.value = cur && byP[cur] !== undefined ? cur : '';
+}
+function renderMeetingNotes(){
+  updateMeetingNotesBadge();
+  var pend = document.getElementById('meetingNotesPending'), done = document.getElementById('meetingNotesDone');
+  if (!pend || !done) return;
+  var item = function(x){
+    return '<div class="mn-item' + (x.done ? ' done' : '') + '" data-id="' + x.id + '">'
+      + '<input type="checkbox" class="mn-check"' + (x.done ? ' checked' : '') + ' title="' + (x.done ? 'Reabrir' : 'Marcar como feito') + '">'
+      + '<div class="mn-body"><div class="mn-text">' + mnEsc(x.text) + '</div><div class="mn-meta">'
+      + (x.project ? '<span class="mn-proj">' + mnEsc(x.project) + (x.company ? ' · ' + mnEsc(x.company) : '') + '</span> · ' : '<span class="mn-proj">Geral</span> · ')
+      + 'anotado em ' + mnDate(x.created_at) + (x.done && x.done_at ? ' · feito em ' + mnDate(x.done_at) : '') + '</div></div>'
+      + '<div class="mn-actions">' + (x.done ? '' : '<button type="button" class="history-action-btn mn-edit">Editar</button>') + '<button type="button" class="history-action-btn danger mn-del">Excluir</button></div></div>';
+  };
+  var p = meetingNotes.filter(function(x){ return !x.done; });
+  var d = meetingNotes.filter(function(x){ return x.done; }).sort(function(a, b){ return String(b.done_at || '').localeCompare(String(a.done_at || '')); });
+  pend.innerHTML = p.length ? p.map(item).join('') : '<div class="mn-empty">Nenhum item pendente.</div>';
+  done.innerHTML = d.length ? d.map(item).join('') : '<div class="mn-empty">Nenhum item concluído.</div>';
+  document.getElementById('meetingNotesPendingTitle').textContent = 'Pendentes (' + p.length + ')';
+  document.getElementById('meetingNotesDoneTitle').textContent = 'Concluídos (' + d.length + ')';
+}
+function resetMeetingNoteForm(){
+  meetingNoteEditId = null;
+  document.getElementById('meetingNoteText').value = '';
+  document.getElementById('meetingNoteProject').value = '';
+  document.getElementById('meetingNoteSave').textContent = 'Adicionar';
+  document.getElementById('meetingNoteCancel').hidden = true;
+}
+async function saveMeetingNote(){
+  var txt = document.getElementById('meetingNoteText').value.trim();
+  if (!txt){ showToast('Escreva o item antes de salvar.', 'warn'); return; }
+  var sel = document.getElementById('meetingNoteProject');
+  var opt = sel.options[sel.selectedIndex];
+  var payload = { text: txt, project: sel.value || null, company: sel.value ? (opt.getAttribute('data-co') || null) : null, updated_at: new Date().toISOString() };
+  var res = meetingNoteEditId
+    ? await supabaseClient.from('meeting_notes').update(payload).eq('id', meetingNoteEditId).select()
+    : await supabaseClient.from('meeting_notes').insert(payload).select();
+  if (res.error || !res.data || !res.data.length){ showToast('Não foi possível salvar a anotação.', 'error'); console.warn(res.error); return; }
+  showToast(meetingNoteEditId ? 'Anotação atualizada.' : 'Anotação adicionada.');
+  resetMeetingNoteForm();
+  await loadMeetingNotes();
+}
+function openMeetingNotes(){
+  meetingNoteProjectOptions(); resetMeetingNoteForm(); renderMeetingNotes();
+  document.getElementById('meetingNotesOverlay').hidden = false;
+  setTimeout(function(){ document.getElementById('meetingNoteText').focus(); }, 30);
+  loadMeetingNotes();
+}
+function closeMeetingNotes(){ document.getElementById('meetingNotesOverlay').hidden = true; }
+function initMeetingNotes(){
+  var btn = document.getElementById('btnMeetingNotes'), ov = document.getElementById('meetingNotesOverlay');
+  if (!btn || !ov) return;
+  if (!isAdminUser()){ btn.hidden = true; return; }
+  btn.addEventListener('click', openMeetingNotes);
+  document.getElementById('meetingNotesClose').addEventListener('click', closeMeetingNotes);
+  ov.addEventListener('click', function(e){ if (e.target === ov) closeMeetingNotes(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !ov.hidden) closeMeetingNotes(); });
+  document.getElementById('meetingNoteSave').addEventListener('click', saveMeetingNote);
+  document.getElementById('meetingNoteCancel').addEventListener('click', resetMeetingNoteForm);
+  document.getElementById('meetingNoteText').addEventListener('keydown', function(e){ if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); saveMeetingNote(); } });
+  ov.addEventListener('click', async function(e){
+    var row = e.target.closest('.mn-item'); if (!row) return;
+    var id = Number(row.getAttribute('data-id')), x = meetingNotes.filter(function(n){ return n.id === id; })[0]; if (!x) return;
+    if (e.target.classList.contains('mn-check')){
+      var nd = e.target.checked;
+      var r = await supabaseClient.from('meeting_notes').update({ done: nd, done_at: nd ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq('id', id).select();
+      if (r.error || !r.data || !r.data.length){ showToast('Não foi possível atualizar o item.', 'error'); e.target.checked = !nd; return; }
+      await loadMeetingNotes();
+    } else if (e.target.classList.contains('mn-edit')){
+      meetingNoteEditId = id;
+      document.getElementById('meetingNoteText').value = x.text;
+      meetingNoteProjectOptions(); document.getElementById('meetingNoteProject').value = x.project || '';
+      document.getElementById('meetingNoteSave').textContent = 'Atualizar';
+      document.getElementById('meetingNoteCancel').hidden = false;
+      document.getElementById('meetingNoteText').focus();
+    } else if (e.target.classList.contains('mn-del')){
+      if (!window.confirm('Excluir esta anotação? Essa ação não pode ser desfeita.')) return;
+      var d = await supabaseClient.from('meeting_notes').delete().eq('id', id);
+      if (d.error){ showToast('Não foi possível excluir o item.', 'error'); return; }
+      if (meetingNoteEditId === id) resetMeetingNoteForm();
+      await loadMeetingNotes();
+    }
+  });
+  loadMeetingNotes();
+}
 function initImpactReport(){
   var btn = document.getElementById('btnImpactReport');
   if (!btn) return;
@@ -5770,6 +5883,7 @@ async function boot(){
   initPmRegistry();
   initWeeklyReport();
   initImpactReport();
+  initMeetingNotes();
   updateExcludedButtonLabel();
   render();
   if (isAdminUser()){

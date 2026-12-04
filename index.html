@@ -549,6 +549,28 @@ textarea.reply-input{
 textarea.reply-input:focus-visible{ outline:2px solid var(--focus-ring); outline-offset:1px; }
 
 .confirm-actions{ display:flex; justify-content:flex-end; gap:10px; }
+.mn-badge{ display:inline-block; min-width:18px; padding:0 5px; margin-left:4px; border-radius:9px; font-size:11px; line-height:18px; text-align:center; background: var(--status-warning, #e9730c); color:#fff; font-weight:700; }
+.mn-modal{ max-width:680px; }
+.mn-form{ display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }
+.mn-form-row{ display:flex; gap:12px; align-items:flex-end; }
+.mn-form-row .form-field{ flex:1; }
+.mn-form-btns{ display:flex; gap:8px; }
+.mn-section{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color: var(--text-muted); margin:6px 0 4px; }
+.mn-list{ max-height:42vh; overflow:auto; }
+.mn-item{ display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--hairline, var(--border)); }
+.mn-item:last-child{ border-bottom:none; }
+.mn-item input[type=checkbox]{ margin-top:3px; width:16px; height:16px; cursor:pointer; flex:none; }
+.mn-body{ flex:1; min-width:0; }
+.mn-text{ font-size:13.5px; color: var(--text-primary); white-space:pre-wrap; overflow-wrap:anywhere; }
+.mn-meta{ font-size:11.5px; color: var(--text-muted); margin-top:3px; }
+.mn-meta .mn-proj{ font-weight:600; color: var(--text-secondary, var(--text-muted)); }
+.mn-item.done .mn-text{ text-decoration: line-through; color: var(--text-muted); }
+.mn-actions{ display:flex; gap:10px; flex:none; }
+.mn-empty{ font-size:12.5px; color: var(--text-muted); padding:8px 0; }
+.mn-done{ margin-top:12px; }
+.mn-done summary{ cursor:pointer; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color: var(--text-muted); }
+@media (max-width:640px){ .mn-form-row{ flex-direction:column; align-items:stretch; } }
+
 .modal{
   background: var(--surface-1); border:1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
   width: 100%; max-width: 560px; padding: 24px 26px 22px;
@@ -1059,6 +1081,7 @@ html[data-theme="dark"] .ir-table tr.ir-main td, html[data-theme="dark"] .ir-com
       <button type="button" class="btn ghost small" id="btnManageExcluded" title="Projetos excluídos (todas as semanas) ou encerrados (a partir de uma semana)">Projetos excluídos / encerrados</button>
       <button type="button" class="btn ghost small" id="btnWeeklyReport" title="Compara a semana selecionada com a semana anterior">Relatório semanal</button>
       <button type="button" class="btn ghost small" id="btnImpactReport" title="Mostra quais projetos geraram a variação do SPI Global na semana — visão geral ou por empresa, com exportação em PDF">Análise de impacto</button>
+      <button type="button" class="btn ghost small" id="btnMeetingNotes" title="Itens levantados na reunião para fazer ou atualizar antes da próxima">Anotações <span class="mn-badge" id="meetingNotesBadge" hidden></span></button>
     </div>
     <div class="header-menu-right">
       <div class="header-side-row" id="headerAuthRow">
@@ -1445,6 +1468,37 @@ html[data-theme="dark"] .ir-table tr.ir-main td, html[data-theme="dark"] .ir-com
   </div>
 </div>
 
+<div class="modal-overlay" id="meetingNotesOverlay" hidden>
+  <div class="modal mn-modal" role="dialog" aria-modal="true" aria-labelledby="meetingNotesTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="meetingNotesTitle">Anotações da reunião</div>
+      <button type="button" class="modal-close" id="meetingNotesClose" aria-label="Fechar">&times;</button>
+    </div>
+    <p class="modal-sub">Itens levantados na reunião que você precisa fazer ou atualizar para apresentar na próxima.</p>
+    <div class="mn-form">
+      <div class="form-field span2">
+        <label for="meetingNoteText">Novo item</label>
+        <textarea class="reply-input" id="meetingNoteText" rows="2" placeholder="Ex.: atualizar o schedule do Eagle Hill e trazer a justificativa do atraso"></textarea>
+      </div>
+      <div class="mn-form-row">
+        <div class="form-field">
+          <label for="meetingNoteProject">Projeto (opcional)</label>
+          <select id="meetingNoteProject"></select>
+        </div>
+        <div class="mn-form-btns">
+          <button type="button" class="btn ghost small" id="meetingNoteCancel" hidden>Cancelar edição</button>
+          <button type="button" class="btn primary" id="meetingNoteSave">Adicionar</button>
+        </div>
+      </div>
+    </div>
+    <div class="mn-section" id="meetingNotesPendingTitle">Pendentes</div>
+    <div class="mn-list" id="meetingNotesPending"></div>
+    <details class="mn-done" id="meetingNotesDoneSection">
+      <summary id="meetingNotesDoneTitle">Concluídos</summary>
+      <div class="mn-list" id="meetingNotesDone"></div>
+    </details>
+  </div>
+</div>
 <div class="modal-overlay" id="emailHistoryOverlay" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="emailHistoryTitle">
     <div class="modal-head">
