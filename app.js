@@ -162,7 +162,7 @@ function showDashboard(name){
   var bar = document.querySelector('.shellbar');
   if (who && bar){ who.classList.add('sb-user'); var fs = bar.querySelector('.sb-fs'); if (fs) bar.insertBefore(who, fs); else bar.appendChild(who); }
   // Sair sempre visível no canto direito da barra do topo, depois do Tela cheia (mesmo estilo do site dos dossiês)
-  if (bar && isAdminUser() && !window.SPI_FORCED_VIEW && document.getElementById('btnLogout') && !document.getElementById('btnTopLogout')){
+  if (bar && isAdminUser() && !window.SPI_FORCED_VIEW && !document.getElementById('btnTopLogout')){
     var lo = document.createElement('button'); lo.type = 'button'; lo.id = 'btnTopLogout'; lo.title = 'Sair (' + name + ')'; lo.setAttribute('aria-label', 'Sair');
     lo.style.cssText = 'background:transparent;border:0;color:inherit;font:inherit;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:6px 8px;border-radius:4px';
     lo.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M6 2H3v12h3M10 5l3 3-3 3M13 8H6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sair</span>';
