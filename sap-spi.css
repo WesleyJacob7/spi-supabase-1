@@ -197,7 +197,7 @@ select.wk, textarea.reply-input, .login-field select, .login-field input,
 :root[data-theme="light"] .shellbar{ background:var(--brand-shell, #354a5f); }
 :root[data-co="JKA"]{ --brand-shell:#2a306e; --brand-ac:#2a306e; }
 :root[data-co="Prestige"]{ --brand-shell:#dc7437; --brand-ac:#dc7437; }
-:root[data-co="Avalon"]{ --brand-shell:#312682; --brand-ac:#312682; }
+:root[data-co="Avalon"]{ --brand-shell:#2f3293; --brand-ac:#2f3293; }
 :root[data-co] .shellbar{ background:var(--brand-shell) !important; }
 .shellbar .sb-title{ display:flex; align-items:center; white-space:nowrap; }
 .shellbar .sb-mark{ height:24px; width:auto; margin-right:10px; }
