@@ -161,6 +161,14 @@ function showDashboard(name){
   // "Logado como" vai para a barra escura do topo, ao lado do botão Tela cheia
   var bar = document.querySelector('.shellbar');
   if (who && bar){ who.classList.add('sb-user'); var fs = bar.querySelector('.sb-fs'); if (fs) bar.insertBefore(who, fs); else bar.appendChild(who); }
+  // Sair sempre visível no canto direito da barra do topo, depois do Tela cheia (mesmo estilo do site dos dossiês)
+  if (bar && isAdminUser() && !window.SPI_FORCED_VIEW && document.getElementById('btnLogout') && !document.getElementById('btnTopLogout')){
+    var lo = document.createElement('button'); lo.type = 'button'; lo.id = 'btnTopLogout'; lo.title = 'Sair (' + name + ')'; lo.setAttribute('aria-label', 'Sair');
+    lo.style.cssText = 'background:transparent;border:0;color:inherit;font:inherit;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:6px 8px;border-radius:4px';
+    lo.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M6 2H3v12h3M10 5l3 3-3 3M13 8H6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sair</span>';
+    lo.addEventListener('click', logout);
+    var fs2 = bar.querySelector('.sb-fs'); if (fs2) fs2.insertAdjacentElement('afterend', lo); else bar.appendChild(lo);   // o Tela cheia, se vier depois, entra antes do Sair
+  }
   applyRolePermissions();
   boot();
 }
@@ -5176,7 +5184,7 @@ function escapeHtmlEvo(v){ return String(v === null || v === undefined ? '' : v)
     function upd(){ var on = !!document.fullscreenElement; b.innerHTML = (on ? OFF : ON) + '<span>' + (on ? 'Sair da tela cheia' : 'Tela cheia') + '</span>'; b.title = on ? 'Sair da tela cheia (Esc)' : 'Ver em tela cheia, sem as barras do navegador'; }
     b.addEventListener('click', function(){ if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function(){}); });
     document.addEventListener('fullscreenchange', upd); upd();
-    bar.appendChild(b);
+    var lo = document.getElementById('btnTopLogout'); if (lo) bar.insertBefore(b, lo); else bar.appendChild(b);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
 })();
