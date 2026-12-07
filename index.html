@@ -1033,10 +1033,27 @@ html[data-theme="dark"] .ir-table tr.ir-main td, html[data-theme="dark"] .ir-com
   #impactPrint .ir-sec h3{ gap:1mm 3mm !important; }
   #impactPrint .ir-sec h3::before{ margin-right:-1mm; }
 }
+
+/* tela de login no mesmo layout do site dos dossiês: barra azul Avalon com logo pequeno, fundo branco com o logo
+   da Avalon de marca d'água e quadro de login translúcido (vale só enquanto a tela de login está aberta) */
+.shellbar .sb-login-logo, .shellbar .sb-login-sub, .shellbar .sb-login-title{ display:none; }
+body:has(#loginScreen:not([hidden])) .shellbar{ background:#2f3293 !important; position:relative; z-index:101; }
+body:has(#loginScreen:not([hidden])) .shellbar > :not(.sb-login-title):not(.sb-login-logo):not(.sb-login-sub){ display:none !important; }
+body:has(#loginScreen:not([hidden])) .shellbar .sb-login-title{ display:block; font-weight:700; font-size:15px; margin-left:10px; }
+body:has(#loginScreen:not([hidden])) .shellbar .sb-login-logo{ display:block; height:34px; width:auto; margin:0 0 0 2px; }
+body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; margin-left:auto; font-size:12.5px; opacity:.85; }
+.login-screen{ top:44px; background:#fff !important; background-image:none !important; overflow:hidden; }
+.login-screen::before{ content:""; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:46vw; height:46vw; max-width:620px; max-height:620px; background:url("brand/avalon-logo-cor.png") no-repeat center/contain; opacity:.10; pointer-events:none; }
+.login-card{ position:relative; z-index:1; background:rgba(255,255,255,.45) !important; border:1px solid rgba(227,231,236,.8) !important; border-top:3px solid #2f3293 !important; border-radius:4px !important; box-shadow:0 8px 28px rgba(29,45,62,.10) !important; color:#1d2d3e; }
+.login-card .login-title{ color:#1d2d3e; }
+.login-card .login-field select, .login-card .login-field input{ background:rgba(255,255,255,.55) !important; color:#1d2d3e; border-color:#c9cfd8; border-radius:4px; }
+.login-card .login-field select:focus-visible, .login-card .login-field input:focus-visible{ outline:none; border-color:#2f3293; box-shadow:0 0 0 2px rgba(47,50,147,.15); }
+.login-card .btn.primary{ background:#2f3293 !important; border-color:#2f3293 !important; color:#fff !important; }
+.login-card .btn.primary:hover{ background:#25287a !important; border-color:#25287a !important; }
 </style>
 </head>
 <body>
-<header class="shellbar"><div class="sb-title">Dashboard SPI</div><div class="sb-sep"></div><nav class="view-tabs" id="viewTabs" aria-label="Seções do painel"><button type="button" class="view-tab active" data-view="painel">Painel</button><button type="button" class="view-tab" data-view="emails">E-mails<span class="view-badge" id="actionsBadge" hidden></span></button></nav><div class="sb-sub">JKA &amp; Prestige · Admin</div></header>
+<header class="shellbar"><img class="sb-login-logo" src="brand/avalon-logo-branco.png" alt="Avalon Homes"><div class="sb-login-title">Dashboard SPI</div><div class="sb-title">Dashboard SPI</div><div class="sb-login-sub">Admin</div><div class="sb-sep"></div><nav class="view-tabs" id="viewTabs" aria-label="Seções do painel"><button type="button" class="view-tab active" data-view="painel">Painel</button><button type="button" class="view-tab" data-view="emails">E-mails<span class="view-badge" id="actionsBadge" hidden></span></button></nav><div class="sb-sub">JKA &amp; Prestige · Admin</div></header>
 
 <div class="login-screen" id="loginScreen">
   <div class="login-card fade-in">
