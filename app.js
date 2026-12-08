@@ -5212,7 +5212,7 @@ function applyBrand(){
   if (!co){ t.innerHTML = shellTxt0.t; if (sub) sub.innerHTML = shellTxt0.s; return; }
   var b = BRAND[co];
   // Avalon Homes: mesmo logo da barra do site dos dossiês (símbolo + nome empilhados, em branco)
-  t.innerHTML = co === 'Avalon' ? '<img class="sb-avalon-full" src="brand/avalon-logo-branco.png" alt="Avalon Homes" style="height:34px;width:auto;display:block">'
+  t.innerHTML = co === 'Avalon' ? '<img class="sb-avalon-full" src="brand/avalon-logo-branco-40@2x.png" srcset="brand/avalon-logo-branco-40@1x.png 1x, brand/avalon-logo-branco-40@2x.png 2x, brand/avalon-logo-branco-40@3x.png 3x" alt="Avalon Homes" style="height:40px;width:auto;display:block">'
     : '<img class="sb-mark" src="' + b[2] + '" alt=""><span class="sb-co">' + b[0] + '</span><span class="sb-co2">' + b[1] + '</span>';
   if (sub) sub.textContent = 'Dashboard SPI';
 }

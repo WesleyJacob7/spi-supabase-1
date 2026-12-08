@@ -1040,7 +1040,7 @@ html[data-theme="dark"] .ir-table tr.ir-main td, html[data-theme="dark"] .ir-com
 body:has(#loginScreen:not([hidden])) .shellbar{ background:#2f3293 !important; position:relative; z-index:101; }
 body:has(#loginScreen:not([hidden])) .shellbar > :not(.sb-login-title):not(.sb-login-logo):not(.sb-login-sub){ display:none !important; }
 body:has(#loginScreen:not([hidden])) .shellbar .sb-login-title{ display:block; font-weight:700; font-size:15px; margin-left:10px; }
-body:has(#loginScreen:not([hidden])) .shellbar .sb-login-logo{ display:block; height:34px; width:auto; margin:0 0 0 2px; }
+body:has(#loginScreen:not([hidden])) .shellbar .sb-login-logo{ display:block; height:40px; width:auto; margin:0 0 0 2px; }
 body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; margin-left:auto; font-size:12.5px; opacity:.85; }
 .login-screen{ top:44px; background:#fff !important; background-image:none !important; overflow:hidden; }
 .login-screen::before{ content:""; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:46vw; height:46vw; max-width:620px; max-height:620px; background:url("brand/avalon-logo-cor.png") no-repeat center/contain; opacity:.10; pointer-events:none; }
@@ -1053,7 +1053,7 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
 </style>
 </head>
 <body>
-<header class="shellbar"><img class="sb-login-logo" src="brand/avalon-logo-branco.png" alt="Avalon Homes"><div class="sb-login-title">Dashboard SPI</div><div class="sb-title">Dashboard SPI</div><div class="sb-login-sub">Admin</div><div class="sb-sep"></div><nav class="view-tabs" id="viewTabs" aria-label="Seções do painel"><button type="button" class="view-tab active" data-view="painel">Painel</button><button type="button" class="view-tab" data-view="emails">E-mails<span class="view-badge" id="actionsBadge" hidden></span></button></nav><div class="sb-sub">JKA &amp; Prestige · Admin</div></header>
+<header class="shellbar"><img class="sb-login-logo" src="brand/avalon-logo-branco-40@2x.png" srcset="brand/avalon-logo-branco-40@1x.png 1x, brand/avalon-logo-branco-40@2x.png 2x, brand/avalon-logo-branco-40@3x.png 3x" alt="Avalon Homes"><div class="sb-login-title">Dashboard SPI</div><div class="sb-title">Dashboard SPI</div><div class="sb-login-sub">Admin</div><div class="sb-sep"></div><nav class="view-tabs" id="viewTabs" aria-label="Seções do painel"><button type="button" class="view-tab active" data-view="painel">Painel</button><button type="button" class="view-tab" data-view="emails">E-mails<span class="view-badge" id="actionsBadge" hidden></span></button></nav><div class="sb-sub">JKA &amp; Prestige · Admin</div></header>
 
 <div class="login-screen" id="loginScreen">
   <div class="login-card fade-in">
@@ -1639,7 +1639,7 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261207c"></script>
+<script src="app.js?v=20261208a"></script>
 <script>
 (function(){
   var wrap=document.getElementById('dashWrap'), tabs=document.getElementById('viewTabs'); if(!wrap||!tabs) return;
