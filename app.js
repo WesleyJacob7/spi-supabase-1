@@ -2424,7 +2424,8 @@ function recordToRow(d){
     // perdia esses campos.
     pm_email: d.pm_email || null, pm_name: d.pm_name || null,
     email_sent_at: d.email_sent_at || null,
-    awaiting_review: !!d.awaiting_review
+    awaiting_review: !!d.awaiting_review,
+    awaiting_note: d.awaiting_review && d.awaiting_note ? d.awaiting_note : null
   };
 }
 function rowToRecord(r){
@@ -2435,7 +2436,8 @@ function rowToRecord(r){
     pct_complete: r.pct_complete, band: r.band,
     pm_email: r.pm_email || null, pm_name: r.pm_name || null,
     email_sent_at: r.email_sent_at || null,
-    awaiting_review: !!r.awaiting_review
+    awaiting_review: !!r.awaiting_review,
+    awaiting_note: r.awaiting_note || null
   };
 }
 
@@ -5444,8 +5446,13 @@ function render(){
     if (isAdminUser() && d.awaiting_review){
       var aw = document.createElement('div'); aw.className = 'awaiting-tag';
       aw.textContent = 'Aguardando revisão';
-      aw.title = 'Schedule com pendência — verificar com o responsável e atualizar este lançamento';
+      aw.title = d.awaiting_note || 'Schedule com pendência — verificar com o responsável e atualizar este lançamento';
       tdProj.appendChild(aw);
+      if (d.awaiting_note){
+        var awn = document.createElement('div'); awn.className = 'awaiting-note';
+        awn.textContent = d.awaiting_note;
+        tdProj.appendChild(awn);
+      }
     }
     tr.appendChild(tdProj);
 
@@ -5534,6 +5541,8 @@ function openModal(mode, row){
     if (fPrimeEdit) fPrimeEdit.value = primeOf(row.project);
     var fAwaitEdit = document.getElementById('fAwaitingReview');
     if (fAwaitEdit) fAwaitEdit.checked = !!row.awaiting_review;
+    var fAwaitNoteEdit = document.getElementById('fAwaitingNote');
+    if (fAwaitNoteEdit) fAwaitNoteEdit.value = row.awaiting_note || '';
   } else {
     document.getElementById('fWeek').value = inputValueFromWeekLabel(state.week);
     document.getElementById('fCr').value = 0;
@@ -5548,6 +5557,7 @@ function openModal(mode, row){
 
   updatePreview();
   syncPmSelect();
+  syncAwaitingNote();
   document.getElementById('modalOverlay').hidden = false;
   document.getElementById('fProject').focus();
 }
@@ -5572,6 +5582,13 @@ function resetDeleteButton(){
   b.textContent = 'Excluir lançamento';
   b.classList.remove('danger'); b.classList.add('danger-outline');
 }
+// campo de descrição só aparece com "Aguardando revisão" marcado
+function syncAwaitingNote(){
+  var cb = document.getElementById('fAwaitingReview');
+  var wrap = document.getElementById('fAwaitingNoteWrap');
+  if (!cb || !wrap) return;
+  wrap.hidden = !cb.checked;
+}
 function updatePreview(){
   var base = parseFloat(document.getElementById('fBaseline').value) || 0;
   var variance = parseFloat(document.getElementById('fVariance').value) || 0;
@@ -5584,6 +5601,12 @@ function updatePreview(){
 }
 
 function initFormListeners(){
+  var fAwaitCb = document.getElementById('fAwaitingReview');
+  if (fAwaitCb) fAwaitCb.addEventListener('change', function(){
+    syncAwaitingNote();
+    var n = document.getElementById('fAwaitingNote');
+    if (fAwaitCb.checked && n) n.focus();
+  });
   ['fBaseline', 'fVariance', 'fPct'].forEach(function(id){
     document.getElementById(id).addEventListener('input', updatePreview);
   });
@@ -5726,6 +5749,8 @@ function initFormListeners(){
     var primeVal = primeEl ? primeEl.value.trim() : null;
     var awaitEl = document.getElementById('fAwaitingReview');
     var awaitingReview = awaitEl ? awaitEl.checked : false;
+    var awaitNoteEl = document.getElementById('fAwaitingNote');
+    var awaitingNote = awaitingReview && awaitNoteEl ? awaitNoteEl.value.trim() : '';
 
     var errEl = document.getElementById('formError');
     if (!code || !project || !company || !scope || !weekLabel || isNaN(base) || base < 0 || isNaN(pctRaw)){
@@ -5765,7 +5790,8 @@ function initFormListeners(){
       // botão "Lembrar PM" voltaria a ficar bloqueado a cada edição comum).
       email_sent_at: editingKey && editingRow ? (editingRow.email_sent_at || null) : null,
       // "Aguardando revisão": schedule com pendência a confirmar com o responsável
-      awaiting_review: awaitingReview
+      awaiting_review: awaitingReview,
+      awaiting_note: awaitingNote || null
     };
 
     var newData = editingKey ? DATA.map(function(d){ return d.rowKey === editingKey ? row : d; }) : DATA.concat([row]);
