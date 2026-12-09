@@ -5446,13 +5446,8 @@ function render(){
     if (isAdminUser() && d.awaiting_review){
       var aw = document.createElement('div'); aw.className = 'awaiting-tag';
       aw.textContent = 'Aguardando revisão';
-      aw.title = d.awaiting_note || 'Schedule com pendência — verificar com o responsável e atualizar este lançamento';
+      aw.title = 'Schedule com pendência — abra o lançamento para ver o que verificar';
       tdProj.appendChild(aw);
-      if (d.awaiting_note){
-        var awn = document.createElement('div'); awn.className = 'awaiting-note';
-        awn.textContent = d.awaiting_note;
-        tdProj.appendChild(awn);
-      }
     }
     tr.appendChild(tdProj);
 

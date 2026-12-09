@@ -311,7 +311,6 @@ tr.row-awaiting td:first-child{ box-shadow: inset 4px 0 0 var(--status-warning-m
 .await-note-wrap textarea{ font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--border); border-radius:4px;
   background: var(--surface-1); color: inherit; resize:vertical; min-height:52px; }
 .await-note-wrap textarea:focus-visible{ outline:2px solid var(--focus-ring); outline-offset:1px; }
-.awaiting-note{ margin-top:3px; font-size:12px; color: var(--text-secondary, var(--text-muted)); max-width:360px; white-space:normal; line-height:1.35; }
 .await-field .await-check input{ width:16px; height:16px; margin:0; cursor:pointer; }
 .project-pick[aria-pressed="true"]{ color: var(--accent); font-weight:600; }
 
@@ -1666,7 +1665,7 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261209b"></script>
+<script src="app.js?v=20261209c"></script>
 <script>
 (function(){
   var wrap=document.getElementById('dashWrap'), tabs=document.getElementById('viewTabs'); if(!wrap||!tabs) return;
