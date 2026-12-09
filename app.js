@@ -5106,7 +5106,8 @@ function renderSpiEvolution(){
   var colW = n > 1 ? step : (W - padL - padR);
   data.forEach(function(r, i){
     var x = xAt(i), py = yAt(r.spi), isSel = r.week === state.week;
-    var tip = escapeHtmlEvo(r.ref) + ' — SPI ' + fmtSpi(r.spi) + (r.delta === null ? '' : ' (' + fmtSignedSpi(r.delta) + ' · ' + fmtSignedPct(r.pct) + ')') + ' — ' + r.n + ' projeto(s)';
+    var wkLab = evoWeekLabel(r.week);
+    var tip = wkLab + ' · ' + escapeHtmlEvo(r.ref) + ' — SPI ' + fmtSpi(r.spi) + (r.delta === null ? '' : ' (' + fmtSignedSpi(r.delta) + ' · ' + fmtSignedPct(r.pct) + ')') + ' — ' + r.n + ' projeto(s)';
     var g = '<g class="evo-week" data-week="' + escapeHtmlEvo(r.week) + '">';
     g += '<line class="evo-guide" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + top + '" y2="' + (H - bottom) + '"/>';
     if (r.delta !== null){
@@ -5121,7 +5122,7 @@ function renderSpiEvolution(){
     g += '<circle class="evo-dot' + (isSel ? ' sel' : '') + '" cx="' + x.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="' + (isSel ? 3.5 : 2.4) + '" fill="' + color[statusOf(r.spi)] + '"/>';
     var anc = n > 1 && i === 0 ? 'start' : (n > 1 && i === n - 1 ? 'end' : 'middle');
     g += '<text class="evo-hl evo-hl-spi" x="' + x.toFixed(1) + '" y="' + (py - 14).toFixed(1) + '" text-anchor="' + anc + '" style="fill:' + color[statusOf(r.spi)] + '">' + fmtSpi(r.spi) + '</text>';
-    g += '<text class="evo-hl evo-hl-date" x="' + x.toFixed(1) + '" y="' + (H - bottom + 18) + '" text-anchor="' + anc + '">' + escapeHtmlEvo(r.ref) + '</text>';
+    g += '<text class="evo-hl evo-hl-date" x="' + x.toFixed(1) + '" y="' + (H - bottom + 18) + '" text-anchor="' + anc + '">' + wkLab + ' · ' + escapeHtmlEvo(r.ref) + '</text>';
     g += '<rect class="evo-hit" x="' + (x - colW / 2).toFixed(1) + '" y="' + top + '" width="' + colW.toFixed(1) + '" height="' + (H - bottom - top + 24) + '"><title>' + tip + '</title></rect>';
     g += '</g>';
     s += g;
@@ -5174,6 +5175,8 @@ function evoSmoothPath(p){
   }
   return d;
 }
+// "2026-42" → "Semana 42/2026" (rótulo da semana no hover do gráfico de evolução)
+function evoWeekLabel(w){ var m = String(w || '').match(/^(\d{4})-(\d{1,2})$/); return m ? 'Semana ' + m[2] + '/' + m[1] : escapeHtmlEvo(w); }
 function escapeHtmlEvo(v){ return String(v === null || v === undefined ? '' : v).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
 /* ---------- main render ---------- */
