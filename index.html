@@ -298,6 +298,15 @@ details[open] > .reminder-alert-secondary-title::before{ content:"▾ "; }
 .project-pick:focus-visible{ outline:2px solid var(--focus-ring); outline-offset:2px; border-radius:3px; }
 tr.row-isolated td{ background: var(--surface-2); }
 tr.row-isolated .project-pick{ color: var(--accent); font-weight:600; }
+/* lançamento marcado "Aguardando revisão" */
+tr.row-awaiting td{ background: var(--status-warning-wash); }
+tr.row-awaiting td:first-child{ box-shadow: inset 4px 0 0 var(--status-warning-mark); }
+.awaiting-tag{ display:inline-block; margin-top:4px; padding:1px 8px; border-radius:4px; font-size:11.5px;
+  background: var(--status-warning-wash); color: var(--status-warning-text); border:1px solid var(--status-warning-mark); }
+.awaiting-count{ align-self:center; margin-right:4px; padding:3px 10px; border-radius:4px; font-size:12.5px;
+  background: var(--status-warning-wash); color: var(--status-warning-text); border:1px solid var(--status-warning-mark); }
+.await-field .await-check{ display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px; color: var(--text-primary, inherit); }
+.await-field .await-check input{ width:16px; height:16px; margin:0; cursor:pointer; }
 .project-pick[aria-pressed="true"]{ color: var(--accent); font-weight:600; }
 
 .chart-shell{ position: relative; width:100%; }
@@ -711,7 +720,7 @@ footer.foot{ margin-top: 26px; font-size: 12px; color: var(--text-muted); text-a
   .report-columns{ grid-template-columns: 1fr; }
 }
 </style>
-<link rel="stylesheet" href="sap-spi.css?v=20261207a">
+<link rel="stylesheet" href="sap-spi.css?v=20261209a">
 <style id="impactStyles">
 /* ---------- Análise de impacto no SPI — mesmo visual (SAP Fiori) do painel ---------- */
 body.impact-open{ overflow:hidden; }
@@ -1250,6 +1259,7 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
         <div class="card-note" id="tableNote">clique no cabeçalho para ordenar &middot; clique no nome do projeto para isolar no gráfico &middot; clique no restante da linha para editar &middot; "Encerrar" esconde o projeto desta semana em diante &middot; "Excluir projeto" remove de todas as semanas, inclusive as anteriores</div>
       </div>
       <div class="table-head-actions" id="tableHeadActions">
+        <span class="awaiting-count" id="awaitingCount" hidden></span>
         <button type="button" class="btn ghost small" id="btnEmailHead" disabled title="Clique no nome de um projeto na tabela para selecioná-lo">Enviar e-mail ao PM</button>
         <button type="button" class="btn ghost small" id="btnRemindHead" disabled title="Clique no nome de um projeto na tabela para selecioná-lo">Lembrar PM</button>
         <button type="button" class="btn ghost small" id="btnEmailHistoryHead" disabled title="Clique no nome de um projeto na tabela para selecioná-lo">Histórico de e-mails</button>
@@ -1361,6 +1371,13 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
           <label for="fPmEmail">PM email</label>
           <input type="email" id="fPmEmail" name="pm_email" autocomplete="off" readonly tabindex="-1" placeholder="preenchido pelo PM escolhido">
           <span class="form-hint">Usado no "Enviar e-mail ao PM" e na saudação do e-mail.</span>
+        </div>
+        <div class="form-field span2 await-field">
+          <label class="await-check" for="fAwaitingReview">
+            <input type="checkbox" id="fAwaitingReview" name="awaiting_review">
+            <span>Aguardando revisão</span>
+          </label>
+          <span class="form-hint">Marque quando o schedule tiver algo pendente a verificar com o responsável. O projeto fica destacado na tabela até você desmarcar.</span>
         </div>
         <div class="form-field" hidden style="display:none">
           <input type="text" id="fPmName" name="pm_name" autocomplete="off">
@@ -1639,7 +1656,7 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261208a"></script>
+<script src="app.js?v=20261209a"></script>
 <script>
 (function(){
   var wrap=document.getElementById('dashWrap'), tabs=document.getElementById('viewTabs'); if(!wrap||!tabs) return;

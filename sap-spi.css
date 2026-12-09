@@ -281,3 +281,8 @@ html[data-theme="dark"] #companyPills .pill[aria-pressed="true"], html[data-them
 .spi-evo-table .bd-val, .spi-evo-table .evo-delta{ font-weight:500 !important; }
 .spi-evo-table .evo-delta{ font-size:12px; }
 .spi-evo-table td:last-child .evo-delta{ opacity:.8; }
+
+/* ---- lançamento "Aguardando revisão" (admin) ---- */
+tr.row-awaiting td{ background: var(--status-warning-wash); }
+tr.row-awaiting:hover td{ background: var(--status-warning-wash); filter: brightness(0.97); }
+tr.row-awaiting.row-isolated td{ background: var(--sap-accent-soft); }

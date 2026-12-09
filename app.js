@@ -2423,7 +2423,8 @@ function recordToRow(d){
     // isso, todo save() (persistState apaga e reinsere a tabela inteira)
     // perdia esses campos.
     pm_email: d.pm_email || null, pm_name: d.pm_name || null,
-    email_sent_at: d.email_sent_at || null
+    email_sent_at: d.email_sent_at || null,
+    awaiting_review: !!d.awaiting_review
   };
 }
 function rowToRecord(r){
@@ -2433,7 +2434,8 @@ function rowToRecord(r){
     schedule_duration: r.schedule_duration, spi: r.spi, week: r.week, date: r.date,
     pct_complete: r.pct_complete, band: r.band,
     pm_email: r.pm_email || null, pm_name: r.pm_name || null,
-    email_sent_at: r.email_sent_at || null
+    email_sent_at: r.email_sent_at || null,
+    awaiting_review: !!r.awaiting_review
   };
 }
 
@@ -5393,6 +5395,12 @@ function render(){
 
   var tbody = document.getElementById('tableBody');
   tbody.innerHTML = '';
+  var awCount = document.getElementById('awaitingCount');
+  if (awCount){
+    var nAw = isAdminUser() ? sorted.filter(function(d){ return d.awaiting_review; }).length : 0;
+    awCount.hidden = nAw === 0;
+    awCount.textContent = nAw + (nAw === 1 ? ' aguardando revisão' : ' aguardando revisão');
+  }
   if (!sorted.length){
     var tr0 = document.createElement('tr'); tr0.className = 'empty-row';
     var td0 = document.createElement('td'); td0.colSpan = isAdminUser() ? 7 : 6; td0.textContent = 'Nenhum lançamento para esta seleção.';
@@ -5401,6 +5409,7 @@ function render(){
   sorted.forEach(function(d){
     var tr = document.createElement('tr');
     if (state.isolatedProject === d.project) tr.classList.add('row-isolated');
+    if (isAdminUser() && d.awaiting_review) tr.classList.add('row-awaiting');
 
     var tdProj = document.createElement('td');
     var projLink = document.createElement('span');
@@ -5431,6 +5440,12 @@ function render(){
       var pr = document.createElement('div'); pr.className = 'prime-sub';
       pr.textContent = 'Prime ' + primeOf(d.project);
       tdProj.appendChild(pr);
+    }
+    if (isAdminUser() && d.awaiting_review){
+      var aw = document.createElement('div'); aw.className = 'awaiting-tag';
+      aw.textContent = 'Aguardando revisão';
+      aw.title = 'Schedule com pendência — verificar com o responsável e atualizar este lançamento';
+      tdProj.appendChild(aw);
     }
     tr.appendChild(tdProj);
 
@@ -5517,6 +5532,8 @@ function openModal(mode, row){
     if (fPmNameEdit) fPmNameEdit.value = row.pm_name || pmNameForProject(row.project) || '';
     var fPrimeEdit = document.getElementById('fPrime');
     if (fPrimeEdit) fPrimeEdit.value = primeOf(row.project);
+    var fAwaitEdit = document.getElementById('fAwaitingReview');
+    if (fAwaitEdit) fAwaitEdit.checked = !!row.awaiting_review;
   } else {
     document.getElementById('fWeek').value = inputValueFromWeekLabel(state.week);
     document.getElementById('fCr').value = 0;
@@ -5707,6 +5724,8 @@ function initFormListeners(){
     var pmName = pmNameEl ? pmNameEl.value.trim() : '';
     var primeEl = document.getElementById('fPrime');
     var primeVal = primeEl ? primeEl.value.trim() : null;
+    var awaitEl = document.getElementById('fAwaitingReview');
+    var awaitingReview = awaitEl ? awaitEl.checked : false;
 
     var errEl = document.getElementById('formError');
     if (!code || !project || !company || !scope || !weekLabel || isNaN(base) || base < 0 || isNaN(pctRaw)){
@@ -5744,7 +5763,9 @@ function initFormListeners(){
       pct_complete: round4(pct), band: bandOf(pct), pm_email: pmEmail, pm_name: pmName,
       // preserva o "1º e-mail enviado" deste lançamento ao editar (senão o
       // botão "Lembrar PM" voltaria a ficar bloqueado a cada edição comum).
-      email_sent_at: editingKey && editingRow ? (editingRow.email_sent_at || null) : null
+      email_sent_at: editingKey && editingRow ? (editingRow.email_sent_at || null) : null,
+      // "Aguardando revisão": schedule com pendência a confirmar com o responsável
+      awaiting_review: awaitingReview
     };
 
     var newData = editingKey ? DATA.map(function(d){ return d.rowKey === editingKey ? row : d; }) : DATA.concat([row]);
