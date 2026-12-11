@@ -928,6 +928,14 @@ html[data-theme="dark"] .ir-table tr.ir-main td, html[data-theme="dark"] .ir-com
   body.printing-impact tr.ir-main{ break-after:avoid; }
   body.printing-impact .ir-sec h3{ break-after:avoid; }
 }
+#emailsReport td{ position:relative; }
+#emailsReport .em-hide{ position:absolute; right:6px; top:9px; width:18px; height:18px; line-height:16px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--text-muted); font-size:15px; cursor:pointer; opacity:.35; }
+#emailsReport tr:hover .em-hide{ opacity:1; }
+#emailsReport .em-hide:hover{ background:var(--status-critical-wash); color:var(--status-critical); }
+#emailsReport .em-hidden{ font-size:12px; color:var(--text-muted); margin:-6px 0 16px; }
+#emailsReport .em-hchip{ display:inline-block; margin:2px 8px 2px 0; padding:2px 8px; border:1px solid var(--hairline, #e3e7ec); border-radius:999px; color:var(--text-secondary); }
+#emailsReport .em-restore{ border:0; background:none; padding:0 0 0 4px; color:var(--brand-ac, #354a5f); text-decoration:underline; cursor:pointer; font:inherit; }
+#impactPrint .em-hide, #impactPrint .em-hidden{ display:none !important; }
 </style>
 
 <style>

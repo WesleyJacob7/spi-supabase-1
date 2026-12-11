@@ -4822,7 +4822,18 @@ function printImpactReport(){
 
 /* Últimos e-mails de SPI (só admin): por empresa, o último e-mail enviado a cada projeto ativo, com o status, % de avanço e SPI
    do lançamento que foi no e-mail (data de referência) — na tela e em PDF */
-var emailsRepState = { company: 'Geral', rows: [] };
+var emailsRepState = { company: 'Geral', rows: [], hidden: [] };
+// projetos tirados deste relatório pelo botão "×" (ficam salvos em app_state.emails_report_hidden; voltam pelo "Ocultos")
+async function loadEmailsHidden(){
+  var r = await supabaseClient.from('app_state').select('emails_report_hidden').eq('id', 'global').maybeSingle();
+  emailsRepState.hidden = (r && r.data && Array.isArray(r.data.emails_report_hidden)) ? r.data.emails_report_hidden : [];
+}
+async function saveEmailsHidden(list){
+  var prev = emailsRepState.hidden;
+  emailsRepState.hidden = list; renderLastEmailsReport();
+  var r = await supabaseClient.from('app_state').update({ emails_report_hidden: list }).eq('id', 'global');
+  if (r && r.error){ emailsRepState.hidden = prev; renderLastEmailsReport(); showToast('Não foi possível salvar a alteração.', 'warn'); }
+}
 async function loadLastEmailsData(){
   var res = await supabaseClient.from('pm_email_log').select('project, company, created_at, spi_status, spi_value, ref_date').eq('kind', 'email_sent').order('created_at', { ascending: false });
   if (res.error) throw res.error;
@@ -4849,12 +4860,20 @@ function fmtMDYdt(v){ var d = new Date(v); return isNaN(d.getTime()) ? '' : d.to
 function renderLastEmailsReport(){
   var box = document.getElementById('emailsReport'); if (!box) return;
   var co = emailsRepState.company;
-  var list = emailsRepState.rows.filter(function(r){ return co === 'Geral' || r.company === co; });
+  var hid = emailsRepState.hidden || [];
+  var all = emailsRepState.rows.filter(function(r){ return co === 'Geral' || r.company === co; });
+  var list = all.filter(function(r){ return hid.indexOf(r.project) === -1; });
+  var hiddenHere = all.filter(function(r){ return hid.indexOf(r.project) !== -1; });
   var comps = co === 'Geral' ? impactCompanies() : [co];
   var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   var h = '<header class="ir-head"><div><div class="ir-eyebrow">Últimos e-mails de SPI enviados</div><h2 class="ir-title">' + impactEsc(co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '</h2>'
     + '<div class="ir-sub">Último e-mail de cada projeto ativo com SPI abaixo de 1,000 (Atenção ou Crítico) · status, % de avanço e SPI do lançamento que foi no e-mail</div></div>'
     + '<div class="ir-gen">Gerado em ' + impactEsc(today) + '</div></header>';
+  if (hiddenHere.length){
+    h += '<div class="em-hidden">Fora deste relatório: ' + hiddenHere.map(function(r){
+      return '<span class="em-hchip">' + impactEsc(r.project) + ' <button type="button" class="em-restore" data-project="' + impactEsc(r.project) + '" title="Voltar com este projeto para o relatório">voltar</button></span>';
+    }).join(' ') + '</div>';
+  }
   if (!list.length){ box.innerHTML = h + '<p class="ir-empty">Nenhum projeto ativo com SPI abaixo de 1,000 e e-mail de SPI registrado.</p>'; return; }
   comps.forEach(function(c){
     var items = list.filter(function(r){ return r.company === c; }).sort(function(a, b){ return (a.spi - b.spi) || a.project.localeCompare(b.project); });
@@ -4866,7 +4885,7 @@ function renderLastEmailsReport(){
       + '<thead><tr><th>Projeto</th><th style="text-align:center">Escopo</th><th style="text-align:center">% Concl.</th><th style="text-align:center">SPI</th><th style="text-align:center">Status</th><th style="text-align:center">E-mail em</th></tr></thead><tbody>';
     items.forEach(function(r){
       var st = r.status;
-      h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(r.label) + '</div>' + (r.prime ? '<div class="ir-muted">Prime ' + impactEsc(r.prime) + '</div>' : '') + '</td>'
+      h += '<tr class="ir-main"><td><button type="button" class="em-hide" data-project="' + impactEsc(r.project) + '" title="Tirar este projeto do relatório">×</button><div class="ir-proj">' + impactEsc(r.label) + '</div>' + (r.prime ? '<div class="ir-muted">Prime ' + impactEsc(r.prime) + '</div>' : '') + '</td>'
         + '<td style="text-align:center">' + impactEsc(r.scope || '') + '</td>'
         + '<td style="text-align:center">' + impactPct(r.pct) + '</td>'
         + '<td style="text-align:center">' + (r.spi !== null ? fmtSpi(r.spi) : '—') + '</td>'
@@ -4892,6 +4911,7 @@ async function openLastEmailsReport(){
   fillEmailsCompany();
   document.getElementById('emailsReport').innerHTML = '<p class="ir-empty">Carregando…</p>';
   ov.hidden = false; document.body.classList.add('impact-open');
+  try { await loadEmailsHidden(); } catch (e){ emailsRepState.hidden = []; }
   try { emailsRepState.rows = await loadLastEmailsData(); }
   catch (e){ emailsRepState.rows = []; showToast('Não foi possível carregar o histórico de e-mails.', 'warn'); }
   renderLastEmailsReport();
@@ -4906,7 +4926,7 @@ function printLastEmailsReport(){
   document.title = 'Ultimos e-mails SPI - ' + (co === 'Geral' ? 'Todas' : co) + ' - ' + today.replace(/\//g, '-');
   var wrap = buildReportPrint({ srcId: 'emailsReport', company: co, title: 'Últimos<br>E-mails SPI', footTitle: ['Relatório', 'Últimos E-mails SPI'],
     intro: 'Último e-mail de SPI enviado a cada projeto ativo com SPI abaixo de 1,000 (projetos com status Bom ou SPI = 1,000 ficam de fora) — ' + (co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '. Status, % de avanço e SPI são os do lançamento que foi no e-mail (data de referência).',
-    field2: ['PROJETOS:', String(emailsRepState.rows.filter(function(r){ return co === 'Geral' || r.company === co; }).length)] });
+    field2: ['PROJETOS:', String(emailsRepState.rows.filter(function(r){ return (co === 'Geral' || r.company === co) && (emailsRepState.hidden || []).indexOf(r.project) === -1; }).length)] });
   document.body.classList.add('printing-impact');
   var done = function(){ document.body.classList.remove('printing-impact'); document.title = oldTitle; var w = document.getElementById('impactPrint'); if (w) w.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
@@ -4920,6 +4940,12 @@ function initLastEmailsReport(){
   btn.addEventListener('click', openLastEmailsReport);
   document.getElementById('emailsClose').addEventListener('click', closeLastEmailsReport);
   document.getElementById('emailsPdf').addEventListener('click', printLastEmailsReport);
+  document.getElementById('emailsReport').addEventListener('click', function(e){
+    var hb = e.target.closest('button.em-hide'), rb = e.target.closest('button.em-restore');
+    var hid = (emailsRepState.hidden || []).slice();
+    if (hb){ var p = hb.getAttribute('data-project'); if (hid.indexOf(p) === -1) hid.push(p); saveEmailsHidden(hid); }
+    else if (rb){ var q = rb.getAttribute('data-project'); saveEmailsHidden(hid.filter(function(x){ return x !== q; })); }
+  });
   document.getElementById('emailsCompany').addEventListener('click', function(e){
     var b = e.target.closest('button[data-company]'); if (!b) return;
     emailsRepState.company = b.getAttribute('data-company');
