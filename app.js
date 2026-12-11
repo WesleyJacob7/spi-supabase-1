@@ -4871,7 +4871,7 @@ function renderLastEmailsReport(){
         + '<td class="num">' + impactPct(r.pct) + '</td>'
         + '<td class="num">' + (r.spi !== null ? fmtSpi(r.spi) : '—') + '</td>'
         + '<td style="white-space:nowrap"><span class="' + st + '">' + (st ? statusLabel[st] + ' · ' + statusRange[st] : '—') + '</span></td>'
-        + '<td class="num"><div>' + impactEsc(fmtMDYdt(r.sent)) + '</div>' + (r.ref ? '<div class="ir-muted">Ref. ' + impactEsc(fmtDateMDY(r.ref)) + '</div>' : '') + '</td></tr>';
+        + '<td class="num">' + impactEsc(fmtMDYdt(r.sent)) + '</td></tr>';
     });
     h += '</tbody></table></div></section>';
   });
