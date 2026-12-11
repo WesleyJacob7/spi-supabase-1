@@ -4838,6 +4838,7 @@ async function loadLastEmailsData(){
     if (!row) row = historicalRowAtOrBefore(l.project, l.ref_date || l.created_at);
     var spi = (l.spi_value !== null && l.spi_value !== undefined) ? Number(l.spi_value) : (row ? Number(row.spi) : null);
     var st = l.spi_status || (spi !== null ? statusOf(spi) : '');
+    if (st === 'good') return;   // projetos com status Bom não entram neste relatório
     out.push({ project: l.project, company: l.company || cur.company, label: projectLabel(row || cur), prime: primeOf(l.project),
       scope: (row || cur).scope, pct: row ? row.pct_complete : null, spi: spi, status: st,
       ref: l.ref_date || (row ? row.date : ''), sent: l.created_at });
@@ -4852,15 +4853,15 @@ function renderLastEmailsReport(){
   var comps = co === 'Geral' ? impactCompanies() : [co];
   var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   var h = '<header class="ir-head"><div><div class="ir-eyebrow">Últimos e-mails de SPI enviados</div><h2 class="ir-title">' + impactEsc(co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '</h2>'
-    + '<div class="ir-sub">Último e-mail de cada projeto ativo · status, % de avanço e SPI do lançamento que foi no e-mail</div></div>'
+    + '<div class="ir-sub">Último e-mail de cada projeto ativo em Atenção ou Crítico · status, % de avanço e SPI do lançamento que foi no e-mail</div></div>'
     + '<div class="ir-gen">Gerado em ' + impactEsc(today) + '</div></header>';
-  if (!list.length){ box.innerHTML = h + '<p class="ir-empty">Nenhum e-mail de SPI registrado para os projetos ativos.</p>'; return; }
+  if (!list.length){ box.innerHTML = h + '<p class="ir-empty">Nenhum projeto ativo em Atenção ou Crítico com e-mail de SPI registrado.</p>'; return; }
   comps.forEach(function(c){
     var items = list.filter(function(r){ return r.company === c; }).sort(function(a, b){ return (a.spi - b.spi) || a.project.localeCompare(b.project); });
     if (!items.length) return;
     var cnt = { crit: 0, warn: 0, good: 0 }; items.forEach(function(r){ if (cnt[r.status] !== undefined) cnt[r.status]++; });
     h += '<section class="ir-sec"><h3>' + impactEsc(c) + ' <span class="ir-h-note">' + items.length + ' projeto' + (items.length === 1 ? '' : 's')
-      + ' · ' + cnt.crit + ' Crítico · ' + cnt.warn + ' Atenção · ' + cnt.good + ' Bom</span></h3>'
+      + ' · ' + cnt.crit + ' Crítico · ' + cnt.warn + ' Atenção</span></h3>'
       + '<div class="ir-tw"><table class="ir-table ir-fixed"><colgroup><col style="width:37%"><col style="width:10%"><col style="width:9%"><col style="width:8%"><col style="width:22%"><col style="width:14%"></colgroup>'
       + '<thead><tr><th>Projeto</th><th>Escopo</th><th class="num">% Concl.</th><th class="num">SPI</th><th>Status</th><th class="num">E-mail em</th></tr></thead><tbody>';
     items.forEach(function(r){
@@ -4904,7 +4905,7 @@ function printLastEmailsReport(){
   var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   document.title = 'Ultimos e-mails SPI - ' + (co === 'Geral' ? 'Todas' : co) + ' - ' + today.replace(/\//g, '-');
   var wrap = buildReportPrint({ srcId: 'emailsReport', company: co, title: 'Últimos<br>E-mails SPI', footTitle: ['Relatório', 'Últimos E-mails SPI'],
-    intro: 'Último e-mail de SPI enviado a cada projeto ativo — ' + (co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '. Status, % de avanço e SPI são os do lançamento que foi no e-mail (data de referência).',
+    intro: 'Último e-mail de SPI enviado a cada projeto ativo em Atenção ou Crítico (projetos com status Bom ficam de fora) — ' + (co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '. Status, % de avanço e SPI são os do lançamento que foi no e-mail (data de referência).',
     field2: ['PROJETOS:', String(emailsRepState.rows.filter(function(r){ return co === 'Geral' || r.company === co; }).length)] });
   document.body.classList.add('printing-impact');
   var done = function(){ document.body.classList.remove('printing-impact'); document.title = oldTitle; var w = document.getElementById('impactPrint'); if (w) w.remove(); window.removeEventListener('afterprint', done); };
