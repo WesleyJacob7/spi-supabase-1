@@ -4759,17 +4759,26 @@ function closeImpactReport(){
 // da Avalon, rodapé com os dados do relatório, fonte Calibri em preto (nítida no PDF) e a logo da empresa de marca d'água no fundo
 var IMPACT_WATERMARK = { Geral: 'brand/avalon-logo.png', JKA: 'brand/jka-logo.png', Prestige: 'brand/prestige-logo.png' };
 function buildImpactPrint(){
-  var old = document.getElementById('impactPrint'); if (old) old.remove();
-  var src = document.getElementById('impactReport'); if (!src) return null;
-  var body = src.cloneNode(true); body.removeAttribute('id'); body.className = 'ip-body';
-  var head = body.querySelector('.ir-head'); if (head) head.remove();
   var co = impactState.company;
   var scope = co === 'Geral' ? 'Todas (JKA + Prestige)' : co;
   var refW = impactRefDate(impactState.week), prevW = previousWeekOf(impactState.week), refP = prevW ? impactRefDate(prevW) : '';
+  return buildReportPrint({
+    srcId: 'impactReport', company: co, title: 'Análise de<br>Impacto SPI', footTitle: ['Relatório Semanal', 'Análise de Impacto SPI'],
+    intro: 'Relatório semanal de impacto no SPI Global — ' + scope + '. Semana ' + impactState.week + (refW ? ' (' + refW + ')' : '')
+      + (prevW ? ', comparada com a semana ' + prevW + (refP ? ' (' + refP + ')' : '') : '') + '. Mostra quais projetos geraram a variação do SPI Global e quanto cada um pesou.',
+    field2: ['SEMANA:', impactState.week + (refW ? ' (' + refW + ')' : '')]
+  });
+}
+// monta o PDF (padrão AVH-POP) a partir de um relatório na tela: o = { srcId, company, title, footTitle[2], intro, field2[label, valor] }
+function buildReportPrint(o){
+  var old = document.getElementById('impactPrint'); if (old) old.remove();
+  var src = document.getElementById(o.srcId); if (!src) return null;
+  var body = src.cloneNode(true); body.removeAttribute('id'); body.className = 'ip-body';
+  var head = body.querySelector('.ir-head'); if (head) head.remove();
+  var co = o.company;
   var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   var intro = document.createElement('p'); intro.className = 'ip-intro';
-  intro.textContent = 'Relatório semanal de impacto no SPI Global — ' + scope + '. Semana ' + impactState.week + (refW ? ' (' + refW + ')' : '')
-    + (prevW ? ', comparada com a semana ' + prevW + (refP ? ' (' + refP + ')' : '') : '') + '. Mostra quais projetos geraram a variação do SPI Global e quanto cada um pesou.';
+  intro.textContent = o.intro;
   body.insertBefore(intro, body.firstChild);
   var wrap = document.createElement('div'); wrap.id = 'impactPrint';
   var wm = IMPACT_WATERMARK[co] || IMPACT_WATERMARK.Geral;
@@ -4779,16 +4788,16 @@ function buildImpactPrint(){
     + '<rect x="0" y="0" width="210" height="8.2" fill="#002060"/>'
     + '<polygon points="61.6,0.6 210,0.6 210,35.9 89.8,35.9" fill="#000" fill-opacity=".10"/><polygon points="61.3,0.3 210,0.3 210,35.5 89.4,35.5" fill="#000" fill-opacity=".10"/>'
     + '<polygon points="61,0 210,0 210,35 89,35" fill="#bfbfbf"/></svg>'
-    + '<div class="ip-title">Análise de<br>Impacto SPI</div>'
+    + '<div class="ip-title">' + o.title + '</div>'
     + '<img class="ip-logo" src="brand/avalon-logo-cor.png" alt="Avalon Homes"></div>'
     + '<div class="ip-footer"><svg class="ip-fsvg" viewBox="0 0 210 31" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
     + '<polygon points="0,1.4 107.4,1.4 134.6,31 0,31" fill="#000" fill-opacity=".10"/><polygon points="0,1.7 107,1.7 134.2,31 0,31" fill="#000" fill-opacity=".10"/>'
     + '<polygon points="0,2 106.6,2 133.7,31 0,31" fill="#bfbfbf"/>'
     + '<polygon points="125.3,22.5 210,22.5 210,31 133.3,31" fill="#002060"/></svg>'
     + '<div class="ip-fline"></div>'
-    + '<div class="ip-fcol ip-f1"><div>Relatório Semanal</div><div>Análise de Impacto SPI</div></div>'
+    + '<div class="ip-fcol ip-f1"><div>' + impactEsc(o.footTitle[0]) + '</div><div>' + impactEsc(o.footTitle[1]) + '</div></div>'
     + '<div class="ip-fcol ip-f2"><div class="ip-fl">DATA:</div><div>' + impactEsc(today) + '</div></div>'
-    + '<div class="ip-fcol ip-f3"><div class="ip-fl">SEMANA:</div><div>' + impactEsc(impactState.week + (refW ? ' (' + refW + ')' : '')) + '</div></div>'
+    + '<div class="ip-fcol ip-f3"><div class="ip-fl">' + impactEsc(o.field2[0]) + '</div><div>' + impactEsc(o.field2[1]) + '</div></div>'
     + '<div class="ip-fcol ip-f4"><div class="ip-fl">EMPRESA:</div><div>' + impactEsc(co === 'Geral' ? 'TODAS (JKA + PRESTIGE)' : co.toUpperCase()) + '</div></div></div>'
     + '<table class="ip-frame"><thead><tr><td><div class="ip-hspace"></div></td></tr></thead>'
     + '<tfoot><tr><td><div class="ip-fspace"></div></td></tr></tfoot><tbody><tr><td class="ip-cell"></td></tr></tbody></table>';
@@ -4808,6 +4817,117 @@ function printImpactReport(){
   var imgs = wrap ? [].slice.call(wrap.querySelectorAll('img')) : [];
   Promise.all(imgs.map(function(im){ return im.complete ? 1 : new Promise(function(r){ im.onload = im.onerror = r; }); })).then(function(){
     setTimeout(function(){ window.print(); setTimeout(done, 1500); }, 80);
+  });
+}
+
+/* Últimos e-mails de SPI (só admin): por empresa, o último e-mail enviado a cada projeto ativo, com o status, % de avanço e SPI
+   do lançamento que foi no e-mail (data de referência) — na tela e em PDF */
+var emailsRepState = { company: 'Geral', rows: [] };
+async function loadLastEmailsData(){
+  var res = await supabaseClient.from('pm_email_log').select('project, company, created_at, spi_status, spi_value, ref_date').eq('kind', 'email_sent').order('created_at', { ascending: false });
+  if (res.error) throw res.error;
+  var lastWeek = weeks[weeks.length - 1];
+  var active = {};
+  DATA.forEach(function(d){ if (d.week === lastWeek && !isHiddenRow(d)) active[d.project] = d; });
+  var seen = {}, out = [];
+  (res.data || []).forEach(function(l){
+    if (seen[l.project]) return; seen[l.project] = true;
+    var cur = active[l.project]; if (!cur) return;   // só projetos ativos na semana mais recente (fora encerrados/excluídos)
+    var rows = projectRowsAll(l.project), row = null;
+    if (l.ref_date) row = rows.filter(function(d){ return d.date === l.ref_date; })[0] || null;
+    if (!row) row = historicalRowAtOrBefore(l.project, l.ref_date || l.created_at);
+    var spi = (l.spi_value !== null && l.spi_value !== undefined) ? Number(l.spi_value) : (row ? Number(row.spi) : null);
+    var st = l.spi_status || (spi !== null ? statusOf(spi) : '');
+    out.push({ project: l.project, company: l.company || cur.company, label: projectLabel(row || cur), prime: primeOf(l.project),
+      scope: (row || cur).scope, pct: row ? row.pct_complete : null, spi: spi, status: st,
+      ref: l.ref_date || (row ? row.date : ''), sent: l.created_at });
+  });
+  return out;
+}
+function fmtMDYdt(v){ var d = new Date(v); return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }); }
+function renderLastEmailsReport(){
+  var box = document.getElementById('emailsReport'); if (!box) return;
+  var co = emailsRepState.company;
+  var list = emailsRepState.rows.filter(function(r){ return co === 'Geral' || r.company === co; });
+  var comps = co === 'Geral' ? impactCompanies() : [co];
+  var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+  var h = '<header class="ir-head"><div><div class="ir-eyebrow">Últimos e-mails de SPI enviados</div><h2 class="ir-title">' + impactEsc(co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '</h2>'
+    + '<div class="ir-sub">Último e-mail de cada projeto ativo · status, % de avanço e SPI do lançamento que foi no e-mail</div></div>'
+    + '<div class="ir-gen">Gerado em ' + impactEsc(today) + '</div></header>';
+  if (!list.length){ box.innerHTML = h + '<p class="ir-empty">Nenhum e-mail de SPI registrado para os projetos ativos.</p>'; return; }
+  comps.forEach(function(c){
+    var items = list.filter(function(r){ return r.company === c; }).sort(function(a, b){ return (a.spi - b.spi) || a.project.localeCompare(b.project); });
+    if (!items.length) return;
+    var cnt = { crit: 0, warn: 0, good: 0 }; items.forEach(function(r){ if (cnt[r.status] !== undefined) cnt[r.status]++; });
+    h += '<section class="ir-sec"><h3>' + impactEsc(c) + ' <span class="ir-h-note">' + items.length + ' projeto' + (items.length === 1 ? '' : 's')
+      + ' · ' + cnt.crit + ' Crítico · ' + cnt.warn + ' Atenção · ' + cnt.good + ' Bom</span></h3>'
+      + '<div class="ir-tw"><table class="ir-table ir-fixed"><colgroup><col style="width:37%"><col style="width:10%"><col style="width:9%"><col style="width:8%"><col style="width:22%"><col style="width:14%"></colgroup>'
+      + '<thead><tr><th>Projeto</th><th>Escopo</th><th class="num">% Concl.</th><th class="num">SPI</th><th>Status</th><th class="num">E-mail em</th></tr></thead><tbody>';
+    items.forEach(function(r){
+      var st = r.status;
+      h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(r.label) + '</div>' + (r.prime ? '<div class="ir-muted">Prime ' + impactEsc(r.prime) + '</div>' : '') + '</td>'
+        + '<td>' + impactEsc(r.scope || '') + '</td>'
+        + '<td class="num">' + impactPct(r.pct) + '</td>'
+        + '<td class="num">' + (r.spi !== null ? fmtSpi(r.spi) : '—') + '</td>'
+        + '<td style="white-space:nowrap"><span class="' + st + '">' + (st ? statusLabel[st] + ' · ' + statusRange[st] : '—') + '</span></td>'
+        + '<td class="num"><div>' + impactEsc(fmtMDYdt(r.sent)) + '</div>' + (r.ref ? '<div class="ir-muted">Ref. ' + impactEsc(fmtDateMDY(r.ref)) + '</div>' : '') + '</td></tr>';
+    });
+    h += '</tbody></table></div></section>';
+  });
+  box.innerHTML = h;
+}
+function fillEmailsCompany(){
+  var seg = document.getElementById('emailsCompany'); if (!seg) return;
+  seg.innerHTML = '';
+  ['Geral'].concat(impactCompanies()).forEach(function(c){
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-company', c); b.className = 'pill' + (c === 'Geral' ? ' all' : '');
+    b.innerHTML = '<span class="dot"></span><span>' + impactEsc(c === 'Geral' ? 'Todas' : c) + '</span>';
+    b.setAttribute('aria-pressed', c === emailsRepState.company ? 'true' : 'false');
+    seg.appendChild(b);
+  });
+}
+async function openLastEmailsReport(){
+  var ov = document.getElementById('emailsOverlay'); if (!ov) return;
+  fillEmailsCompany();
+  document.getElementById('emailsReport').innerHTML = '<p class="ir-empty">Carregando…</p>';
+  ov.hidden = false; document.body.classList.add('impact-open');
+  try { emailsRepState.rows = await loadLastEmailsData(); }
+  catch (e){ emailsRepState.rows = []; showToast('Não foi possível carregar o histórico de e-mails.', 'warn'); }
+  renderLastEmailsReport();
+}
+function closeLastEmailsReport(){
+  var ov = document.getElementById('emailsOverlay'); if (ov) ov.hidden = true;
+  document.body.classList.remove('impact-open');
+}
+function printLastEmailsReport(){
+  var co = emailsRepState.company, oldTitle = document.title;
+  var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+  document.title = 'Ultimos e-mails SPI - ' + (co === 'Geral' ? 'Todas' : co) + ' - ' + today.replace(/\//g, '-');
+  var wrap = buildReportPrint({ srcId: 'emailsReport', company: co, title: 'Últimos<br>E-mails SPI', footTitle: ['Relatório', 'Últimos E-mails SPI'],
+    intro: 'Último e-mail de SPI enviado a cada projeto ativo — ' + (co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '. Status, % de avanço e SPI são os do lançamento que foi no e-mail (data de referência).',
+    field2: ['PROJETOS:', String(emailsRepState.rows.filter(function(r){ return co === 'Geral' || r.company === co; }).length)] });
+  document.body.classList.add('printing-impact');
+  var done = function(){ document.body.classList.remove('printing-impact'); document.title = oldTitle; var w = document.getElementById('impactPrint'); if (w) w.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  var imgs = wrap ? [].slice.call(wrap.querySelectorAll('img')) : [];
+  Promise.all(imgs.map(function(im){ return im.complete ? 1 : new Promise(function(r){ im.onload = im.onerror = r; }); })).then(function(){
+    setTimeout(function(){ window.print(); setTimeout(done, 1500); }, 80);
+  });
+}
+function initLastEmailsReport(){
+  var btn = document.getElementById('btnLastEmails'); if (!btn) return;
+  btn.addEventListener('click', openLastEmailsReport);
+  document.getElementById('emailsClose').addEventListener('click', closeLastEmailsReport);
+  document.getElementById('emailsPdf').addEventListener('click', printLastEmailsReport);
+  document.getElementById('emailsCompany').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-company]'); if (!b) return;
+    emailsRepState.company = b.getAttribute('data-company');
+    [].forEach.call(this.querySelectorAll('button'), function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    renderLastEmailsReport();
+  });
+  document.addEventListener('keydown', function(e){
+    var ov = document.getElementById('emailsOverlay');
+    if (e.key === 'Escape' && ov && !ov.hidden) closeLastEmailsReport();
   });
 }
 
@@ -5974,6 +6094,7 @@ async function boot(){
   initPmRegistry();
   initWeeklyReport();
   initImpactReport();
+  initLastEmailsReport();
   initMeetingNotes();
   updateExcludedButtonLabel();
   render();
