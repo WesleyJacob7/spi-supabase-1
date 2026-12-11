@@ -4863,15 +4863,15 @@ function renderLastEmailsReport(){
     h += '<section class="ir-sec"><h3>' + impactEsc(c) + ' <span class="ir-h-note">' + items.length + ' projeto' + (items.length === 1 ? '' : 's')
       + ' · ' + cnt.crit + ' Crítico · ' + cnt.warn + ' Atenção</span></h3>'
       + '<div class="ir-tw"><table class="ir-table ir-fixed"><colgroup><col style="width:37%"><col style="width:10%"><col style="width:9%"><col style="width:8%"><col style="width:22%"><col style="width:14%"></colgroup>'
-      + '<thead><tr><th>Projeto</th><th>Escopo</th><th class="num">% Concl.</th><th class="num">SPI</th><th>Status</th><th class="num">E-mail em</th></tr></thead><tbody>';
+      + '<thead><tr><th>Projeto</th><th style="text-align:center">Escopo</th><th style="text-align:center">% Concl.</th><th style="text-align:center">SPI</th><th style="text-align:center">Status</th><th style="text-align:center">E-mail em</th></tr></thead><tbody>';
     items.forEach(function(r){
       var st = r.status;
       h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(r.label) + '</div>' + (r.prime ? '<div class="ir-muted">Prime ' + impactEsc(r.prime) + '</div>' : '') + '</td>'
-        + '<td>' + impactEsc(r.scope || '') + '</td>'
-        + '<td class="num">' + impactPct(r.pct) + '</td>'
-        + '<td class="num">' + (r.spi !== null ? fmtSpi(r.spi) : '—') + '</td>'
-        + '<td style="white-space:nowrap"><span class="' + st + '">' + (st ? statusLabel[st] + ' · ' + statusRange[st] : '—') + '</span></td>'
-        + '<td class="num">' + impactEsc(fmtMDYdt(r.sent)) + '</td></tr>';
+        + '<td style="text-align:center">' + impactEsc(r.scope || '') + '</td>'
+        + '<td style="text-align:center">' + impactPct(r.pct) + '</td>'
+        + '<td style="text-align:center">' + (r.spi !== null ? fmtSpi(r.spi) : '—') + '</td>'
+        + '<td style="white-space:nowrap;text-align:center"><span class="' + st + '">' + (st ? statusLabel[st] + ' · ' + statusRange[st] : '—') + '</span></td>'
+        + '<td style="text-align:center">' + impactEsc(fmtMDYdt(r.sent)) + '</td></tr>';
     });
     h += '</tbody></table></div></section>';
   });
