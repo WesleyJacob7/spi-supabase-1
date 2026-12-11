@@ -4422,7 +4422,6 @@ function computeImpact(week, company){
 var IMPACT_TAIL_PCT = 97;
 // quadro "todos os projetos com 97% ou mais" (qualquer status), com o SPI de cada um e o SPI do grupo
 function impactDaysAbs(v){ var r = Math.round(v * 10) / 10; return r.toLocaleString('pt-BR', { minimumFractionDigits: r % 1 === 0 ? 0 : 1, maximumFractionDigits: 1 }); }
-var WARN_BG = ' style="background:#fff3bf;-webkit-print-color-adjust:exact;print-color-adjust:exact"';
 function impactTailAllHtml(r, showCo){
   var A = r.tailAll; if (!A) return '';
   var h = '<h4 style="margin:16px 0 4px">Todos os projetos com ' + IMPACT_TAIL_PCT + '% ou mais <span class="ir-h-note">' + A.count + ' projeto' + (A.count === 1 ? '' : 's') + ' · qualquer status</span></h4>'
@@ -4432,11 +4431,11 @@ function impactTailAllHtml(r, showCo){
   A.items.forEach(function(x){
     var st = statusOf(x.spi);
     h += '<tr class="ir-main"><td><div class="ir-proj">' + impactEsc(x.project) + '</div>' + (showCo ? '<div class="ir-muted">' + impactEsc(x.company) + '</div>' : '') + '</td>'
-      + '<td class="num">' + impactPct(x.pct) + '</td><td class="num"><span class="ir-spi ' + st + '">' + fmtSpi(x.spi) + '</span></td><td class="num ' + st + '"' + (st === 'warn' ? WARN_BG : '') + '>' + lbl[st] + '</td></tr>';
+      + '<td class="num">' + impactPct(x.pct) + '</td><td class="num"><span class="ir-spi ' + st + '">' + fmtSpi(x.spi) + '</span></td><td class="num ' + st + '"' + '>' + lbl[st] + '</td></tr>';
   });
   var sa = A.spi !== null ? statusOf(A.spi) : '';
   h += '<tr class="ir-group"><td colspan="2"><b>SPI do grupo</b> <span class="ir-muted">· ' + impactDaysAbs(A.b) + ' dias de baseline ÷ ' + impactDaysAbs(A.s) + ' dias de schedule</span></td>'
-    + '<td class="num"><b class="' + sa + '">' + (A.spi !== null ? fmtSpi(A.spi) : '—') + '</b></td><td class="num ' + sa + '"' + (sa === 'warn' ? WARN_BG : '') + '>' + (sa ? lbl[sa] : '') + '</td></tr>';
+    + '<td class="num"><b class="' + sa + '">' + (A.spi !== null ? fmtSpi(A.spi) : '—') + '</b></td><td class="num ' + sa + '"' + '>' + (sa ? lbl[sa] : '') + '</td></tr>';
   if (A.Gwithout !== null && r.Gc !== null){
     var dW = Math.round(A.Gwithout * 1000) / 1000 - Math.round(r.Gc * 1000) / 1000, cW = dW > 0.0005 ? 'good' : (dW < -0.0005 ? 'crit' : '');
     h += '<tr class="ir-group"><td colspan="2"><b>SPI Global sem os ' + A.count + ' projeto' + (A.count === 1 ? '' : 's') + '</b> <span class="ir-muted">· se saíssem do acompanhamento: ' + fmtSpi(r.Gc) + ' → ' + fmtSpi(A.Gwithout) + '</span></td>'
