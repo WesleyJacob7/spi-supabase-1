@@ -4838,7 +4838,7 @@ async function loadLastEmailsData(){
     if (!row) row = historicalRowAtOrBefore(l.project, l.ref_date || l.created_at);
     var spi = (l.spi_value !== null && l.spi_value !== undefined) ? Number(l.spi_value) : (row ? Number(row.spi) : null);
     var st = l.spi_status || (spi !== null ? statusOf(spi) : '');
-    if (st === 'good') return;   // projetos com status Bom não entram neste relatório
+    if (st === 'good' || (spi !== null && Math.round(spi * 1000) >= 1000)) return;   // projetos com status Bom ou SPI = 1,000 não entram neste relatório
     out.push({ project: l.project, company: l.company || cur.company, label: projectLabel(row || cur), prime: primeOf(l.project),
       scope: (row || cur).scope, pct: row ? row.pct_complete : null, spi: spi, status: st,
       ref: l.ref_date || (row ? row.date : ''), sent: l.created_at });
@@ -4853,9 +4853,9 @@ function renderLastEmailsReport(){
   var comps = co === 'Geral' ? impactCompanies() : [co];
   var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   var h = '<header class="ir-head"><div><div class="ir-eyebrow">Últimos e-mails de SPI enviados</div><h2 class="ir-title">' + impactEsc(co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '</h2>'
-    + '<div class="ir-sub">Último e-mail de cada projeto ativo em Atenção ou Crítico · status, % de avanço e SPI do lançamento que foi no e-mail</div></div>'
+    + '<div class="ir-sub">Último e-mail de cada projeto ativo com SPI abaixo de 1,000 (Atenção ou Crítico) · status, % de avanço e SPI do lançamento que foi no e-mail</div></div>'
     + '<div class="ir-gen">Gerado em ' + impactEsc(today) + '</div></header>';
-  if (!list.length){ box.innerHTML = h + '<p class="ir-empty">Nenhum projeto ativo em Atenção ou Crítico com e-mail de SPI registrado.</p>'; return; }
+  if (!list.length){ box.innerHTML = h + '<p class="ir-empty">Nenhum projeto ativo com SPI abaixo de 1,000 e e-mail de SPI registrado.</p>'; return; }
   comps.forEach(function(c){
     var items = list.filter(function(r){ return r.company === c; }).sort(function(a, b){ return (a.spi - b.spi) || a.project.localeCompare(b.project); });
     if (!items.length) return;
@@ -4905,7 +4905,7 @@ function printLastEmailsReport(){
   var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   document.title = 'Ultimos e-mails SPI - ' + (co === 'Geral' ? 'Todas' : co) + ' - ' + today.replace(/\//g, '-');
   var wrap = buildReportPrint({ srcId: 'emailsReport', company: co, title: 'Últimos<br>E-mails SPI', footTitle: ['Relatório', 'Últimos E-mails SPI'],
-    intro: 'Último e-mail de SPI enviado a cada projeto ativo em Atenção ou Crítico (projetos com status Bom ficam de fora) — ' + (co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '. Status, % de avanço e SPI são os do lançamento que foi no e-mail (data de referência).',
+    intro: 'Último e-mail de SPI enviado a cada projeto ativo com SPI abaixo de 1,000 (projetos com status Bom ou SPI = 1,000 ficam de fora) — ' + (co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '. Status, % de avanço e SPI são os do lançamento que foi no e-mail (data de referência).',
     field2: ['PROJETOS:', String(emailsRepState.rows.filter(function(r){ return co === 'Geral' || r.company === co; }).length)] });
   document.body.classList.add('printing-impact');
   var done = function(){ document.body.classList.remove('printing-impact'); document.title = oldTitle; var w = document.getElementById('impactPrint'); if (w) w.remove(); window.removeEventListener('afterprint', done); };
