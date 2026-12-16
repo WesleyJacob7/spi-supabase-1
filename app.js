@@ -4979,6 +4979,124 @@ function initLastEmailsReport(){
   });
 }
 
+/* Projetos finalizados (só admin): projetos que saíram do painel (encerrados ou sem lançamento na semana mais recente),
+   com os dados do último lançamento; clicar no projeto abre o histórico semana a semana — na tela e em PDF */
+var finishedState = { company: 'Geral', open: {} };
+function finishedProjects(){
+  var lastWeek = weeks[weeks.length - 1], by = {};
+  DATA.forEach(function(d){
+    if (excludedProjects.has(d.project)) return;
+    (by[d.project] = by[d.project] || []).push(d);
+  });
+  return Object.keys(by).filter(function(p){
+    return !by[p].some(function(d){ return d.week === lastWeek && !isHiddenRow(d); });
+  }).map(function(p){
+    var rows = by[p].filter(function(d){ return !isHiddenRow(d); }).sort(function(a, b){ return a.week < b.week ? -1 : (a.week > b.week ? 1 : 0); });
+    if (!rows.length) return null;
+    var last = rows[rows.length - 1], pct = null, pm = '';
+    // dados finais = último lançamento com avanço: em alguns projetos antigos, depois dos 100%, o % voltou a zero (e o SPI a 1,000)
+    rows.forEach(function(d){ if (Number(d.pct_complete) > 0){ last = d; pct = Number(d.pct_complete); } if (d.pm_name) pm = d.pm_name; });
+    var sched = Number(last.schedule_duration) || 0;
+    return { project: p, company: last.company, label: projectLabel(last), scope: last.scope, prime: primeOf(p), pm: pm, rows: rows, last: last, pct: pct,
+      base: Number(last.baseline_duration) || 0, sched: sched, fv: Number(last.finish_variance) || 0, spi: sched > 0 ? Number(last.spi) : null };
+  }).filter(Boolean).sort(function(a, b){ return a.last.week < b.last.week ? 1 : (a.last.week > b.last.week ? -1 : a.project.localeCompare(b.project)); });
+}
+function finishedDur(v){ var r = Math.round(v * 10) / 10; return impactNum(r, r % 1 === 0 ? 0 : 1); }
+function finishedList(){ return finishedProjects().filter(function(r){ return finishedState.company === 'Geral' || r.company === finishedState.company; }); }
+function renderFinishedReport(){
+  var box = document.getElementById('finishedReport'); if (!box) return;
+  var co = finishedState.company, list = finishedList();
+  var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+  var h = '<header class="ir-head"><div><div class="ir-eyebrow">Projetos finalizados</div><h2 class="ir-title">' + impactEsc(co === 'Geral' ? 'Todas (JKA + Prestige)' : co) + '</h2>'
+    + '<div class="ir-sub">Projetos que saíram do painel, com os dados do último lançamento com avanço · clique no projeto para ver o histórico por semana</div></div>'
+    + '<div class="ir-gen">Gerado em ' + impactEsc(today) + '</div></header>';
+  if (!list.length){ box.innerHTML = h + '<p class="ir-empty">Nenhum projeto finalizado.</p>'; return; }
+  var c8 = 'style="text-align:center"';
+  (co === 'Geral' ? impactCompanies() : [co]).forEach(function(c){
+    var items = list.filter(function(r){ return r.company === c; }); if (!items.length) return;
+    var cnt = { crit: 0, warn: 0, good: 0 }, b = 0, s = 0;
+    items.forEach(function(r){ if (r.spi !== null && r.pct !== null){ cnt[statusOf(r.spi)]++; b += r.base; s += r.sched; } });
+    items.sort(function(x, y){ return (x.pct === null) - (y.pct === null); });
+    h += '<section class="ir-sec"><h3>' + impactEsc(c) + ' <span class="ir-h-note">' + items.length + ' projeto' + (items.length === 1 ? '' : 's')
+      + (s > 0 ? ' · SPI conjunto ' + fmtSpi(b / s) : '') + ' · ' + cnt.good + ' Bom · ' + cnt.warn + ' Atenção · ' + cnt.crit + ' Crítico</span></h3>'
+      + '<div class="ir-tw"><table class="ir-table ir-fixed"><colgroup><col style="width:30%"><col style="width:9%"><col style="width:13%"><col style="width:8%"><col style="width:9%"><col style="width:10%"><col style="width:11%"><col style="width:10%"></colgroup>'
+      + '<thead><tr><th>Projeto</th><th ' + c8 + '>Escopo</th><th ' + c8 + '>Semana final</th><th ' + c8 + '>% Concl.</th><th ' + c8 + '>SPI final</th><th ' + c8 + '>Status</th><th ' + c8 + ' title="Duração do baseline e duração final do schedule, em dias">Baseline / Final</th><th ' + c8 + ' title="Diferença do término contra o baseline, em dias (+ = atraso)">Término (dias)</th></tr></thead><tbody>';
+    items.forEach(function(r){
+      var st = r.spi !== null ? statusOf(r.spi) : '', open = !!finishedState.open[r.project];
+      var meta = [r.prime ? 'Prime ' + r.prime : '', r.pm ? 'PM ' + r.pm : '', r.pct === null ? 'sem avanço registrado (fora do SPI conjunto)' : ''].filter(Boolean).join(' · ');
+      h += '<tr class="fp-row"><td><button type="button" class="fp-toggle" data-project="' + impactEsc(r.project) + '" aria-expanded="' + open + '"><span class="fp-arrow" aria-hidden="true">' + (open ? '▾' : '▸') + '</span>' + impactEsc(r.label) + '</button>'
+        + (meta ? '<div class="ir-muted fp-meta">' + impactEsc(meta) + '</div>' : '') + '</td>'
+        + '<td ' + c8 + '>' + impactEsc(r.scope || '') + '</td>'
+        + '<td ' + c8 + '>' + impactEsc(r.last.week) + '<div class="ir-muted">' + impactEsc(fmtDateMDY(r.last.date)) + '</div></td>'
+        + '<td ' + c8 + '>' + impactPct(r.pct) + '</td>'
+        + '<td ' + c8 + '><b>' + (r.spi !== null ? fmtSpi(r.spi) : '—') + '</b></td>'
+        + '<td ' + c8 + '>' + (st ? '<span class="' + st + '">' + statusLabel[st] + '</span>' : '—') + '</td>'
+        + '<td ' + c8 + '>' + (r.spi !== null ? finishedDur(r.base) + ' / ' + finishedDur(r.sched) : '—') + '</td>'
+        + '<td ' + c8 + '>' + (r.spi !== null ? impactDays(r.fv) : '—') + '</td></tr>';
+      if (open){
+        h += '<tr class="fp-detail"><td colspan="8"><table class="fp-hist"><thead><tr><th>Semana</th><th>Data de referência</th><th>% Concl.</th><th>SPI</th><th>Status</th><th>Baseline</th><th>Schedule</th><th>Término (dias)</th></tr></thead><tbody>'
+          + r.rows.slice().reverse().map(function(d){
+            var ok = Number(d.schedule_duration) > 0, ds = ok ? statusOf(Number(d.spi)) : '';
+            return '<tr><td>' + impactEsc(d.week) + '</td><td>' + impactEsc(fmtDateMDY(d.date)) + '</td><td>' + (Number(d.pct_complete) > 0 ? impactPct(d.pct_complete) : '—') + '</td><td>' + (ok ? fmtSpi(Number(d.spi)) : '—') + '</td><td>'
+              + (ds ? '<span class="' + ds + '">' + statusLabel[ds] + '</span>' : '—') + '</td><td>' + (ok ? finishedDur(Number(d.baseline_duration) || 0) : '—') + '</td><td>' + (ok ? finishedDur(Number(d.schedule_duration)) : '—') + '</td><td>' + (ok ? impactDays(Number(d.finish_variance) || 0) : '—') + '</td></tr>';
+          }).join('') + '</tbody></table></td></tr>';
+      }
+    });
+    h += '</tbody></table></div></section>';
+  });
+  box.innerHTML = h;
+}
+function openFinishedReport(){
+  var ov = document.getElementById('finishedOverlay'), seg = document.getElementById('finishedCompany'); if (!ov) return;
+  seg.innerHTML = ['Geral'].concat(impactCompanies()).map(function(c){
+    return '<button type="button" data-company="' + impactEsc(c) + '" class="pill' + (c === 'Geral' ? ' all' : '') + '" aria-pressed="' + (c === finishedState.company) + '"><span class="dot"></span><span>' + impactEsc(c === 'Geral' ? 'Todas' : c) + '</span></button>';
+  }).join('');
+  renderFinishedReport();
+  ov.hidden = false; document.body.classList.add('impact-open');
+}
+function closeFinishedReport(){
+  var ov = document.getElementById('finishedOverlay'); if (ov) ov.hidden = true;
+  document.body.classList.remove('impact-open');
+}
+function printFinishedReport(){
+  var co = finishedState.company, oldTitle = document.title, scope = co === 'Geral' ? 'Todas (JKA + Prestige)' : co;
+  var today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+  document.title = 'Projetos finalizados SPI - ' + (co === 'Geral' ? 'Todas' : co) + ' - ' + today.replace(/\//g, '-');
+  var wrap = buildReportPrint({ srcId: 'finishedReport', company: co, title: 'Projetos<br>Finalizados SPI', footTitle: ['Relatório', 'Projetos Finalizados SPI'],
+    intro: 'Projetos que saíram do painel de SPI — ' + scope + '. % concluído, SPI, durações e término são os do último lançamento com avanço de cada projeto.',
+    field2: ['PROJETOS:', String(finishedList().length)] });
+  document.body.classList.add('printing-impact');
+  var done = function(){ document.body.classList.remove('printing-impact'); document.title = oldTitle; var w = document.getElementById('impactPrint'); if (w) w.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  var imgs = wrap ? [].slice.call(wrap.querySelectorAll('img')) : [];
+  Promise.all(imgs.map(function(im){ return im.complete ? 1 : new Promise(function(r){ im.onload = im.onerror = r; }); })).then(function(){
+    setTimeout(function(){ window.print(); setTimeout(done, 1500); }, 80);
+  });
+}
+function initFinishedReport(){
+  var btn = document.getElementById('btnFinished'); if (!btn) return;
+  btn.addEventListener('click', openFinishedReport);
+  document.getElementById('finishedClose').addEventListener('click', closeFinishedReport);
+  document.getElementById('finishedPdf').addEventListener('click', printFinishedReport);
+  document.getElementById('finishedReport').addEventListener('click', function(e){
+    var b = e.target.closest('button.fp-toggle'); if (!b) return;
+    var p = b.getAttribute('data-project');
+    finishedState.open[p] = !finishedState.open[p];
+    renderFinishedReport();
+    [].forEach.call(this.querySelectorAll('button.fp-toggle'), function(x){ if (x.getAttribute('data-project') === p) x.focus(); });
+  });
+  document.getElementById('finishedCompany').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-company]'); if (!b) return;
+    finishedState.company = b.getAttribute('data-company');
+    [].forEach.call(this.querySelectorAll('button'), function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    renderFinishedReport();
+  });
+  document.addEventListener('keydown', function(e){
+    var ov = document.getElementById('finishedOverlay');
+    if (e.key === 'Escape' && ov && !ov.hidden) closeFinishedReport();
+  });
+}
+
 /* Anotações da reunião (só admin): itens levantados na reunião para fazer/atualizar antes da próxima — tabela meeting_notes */
 var meetingNotes = [], meetingNoteEditId = null;
 function mnEsc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -6143,6 +6261,7 @@ async function boot(){
   initWeeklyReport();
   initImpactReport();
   initLastEmailsReport();
+  initFinishedReport();
   initMeetingNotes();
   updateExcludedButtonLabel();
   render();

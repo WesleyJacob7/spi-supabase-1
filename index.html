@@ -936,6 +936,17 @@ html[data-theme="dark"] .ir-table tr.ir-main td, html[data-theme="dark"] .ir-com
 #emailsReport .em-hchip{ display:inline-block; margin:2px 8px 2px 0; padding:2px 8px; border:1px solid var(--hairline, #e3e7ec); border-radius:999px; color:var(--text-secondary); }
 #emailsReport .em-restore{ border:0; background:none; padding:0 0 0 4px; color:var(--brand-ac, #354a5f); text-decoration:underline; cursor:pointer; font:inherit; }
 #impactPrint .em-hide, #impactPrint .em-hidden{ display:none !important; }
+nav.header-menu{ flex-wrap:wrap !important; } nav.header-menu #adminToolbarTop:not([hidden]){ display:contents; } /* menu do admin: quebra a linha em vez de passar da largura */
+.fp-toggle{ display:flex; align-items:baseline; gap:6px; width:100%; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.fp-toggle:hover{ text-decoration:underline; }
+.fp-arrow{ flex:none; width:12px; color:var(--text-muted); }
+.fp-meta{ padding-left:18px; }
+.fp-detail > td{ padding:4px 8px 14px 26px !important; background:var(--surface-2); }
+.fp-hist{ width:100%; border-collapse:collapse; font-size:12px; }
+.fp-hist th, .fp-hist td{ padding:4px 8px !important; text-align:center !important; border-bottom:1px solid var(--hairline); }
+#impactPrint .fp-arrow{ display:none; }
+#impactPrint .fp-meta{ padding-left:0; }
+#impactPrint .fp-hist{ font-size:9.5px; }
 </style>
 
 <style>
@@ -1122,6 +1133,7 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
       <button type="button" class="btn ghost small" id="btnWeeklyReport" title="Compara a semana selecionada com a semana anterior">Relatório semanal</button>
       <button type="button" class="btn ghost small" id="btnImpactReport" title="Mostra quais projetos geraram a variação do SPI Global na semana — visão geral ou por empresa, com exportação em PDF">Análise de impacto</button>
       <button type="button" class="btn ghost small" id="btnLastEmails" title="Último e-mail de SPI enviado a cada projeto, por empresa — com status, % de avanço e SPI do e-mail, e exportação em PDF">Últimos e-mails</button>
+      <button type="button" class="btn ghost small" id="btnFinished" title="Projetos que saíram do painel, com o SPI final, % de avanço, durações e histórico por semana">Projetos finalizados</button>
       <button type="button" class="btn ghost small" id="btnMeetingNotes" title="Itens levantados na reunião para fazer ou atualizar antes da próxima">Anotações <span class="mn-badge" id="meetingNotesBadge" hidden></span></button>
     </div>
     <div class="header-menu-right">
@@ -1684,12 +1696,26 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
   </div>
 </div>
 
+<div class="impact-overlay" id="finishedOverlay" hidden>
+  <div class="impact-shell" role="dialog" aria-modal="true" aria-label="Projetos finalizados">
+    <header class="shellbar impact-shellbar"><div class="sb-title">Dashboard SPI</div><div class="sb-sep"></div><div class="sb-sub">Projetos finalizados</div><span class="impact-spacer"></span><button type="button" class="impact-sb-btn" id="finishedPdf" title="Abre a impressão — escolha &quot;Salvar como PDF&quot; como destino">Exportar PDF</button><button type="button" class="impact-sb-btn" id="finishedClose">Fechar</button></header>
+    <div class="impact-scroll">
+      <div class="wrap impact-wrap">
+        <div class="filters impact-filters">
+          <div class="filter-group"><span class="filter-label">Empresa</span><div class="pillset" id="finishedCompany" role="group" aria-label="Empresa"></div></div>
+        </div>
+        <article class="impact-page" id="finishedReport"></article>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast-stack" id="toastStack"></div>
 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261216a"></script>
+<script src="app.js?v=20261216b"></script>
 <script>
 (function(){
   var wrap=document.getElementById('dashWrap'), tabs=document.getElementById('viewTabs'); if(!wrap||!tabs) return;
