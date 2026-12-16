@@ -5053,10 +5053,12 @@ function openFinishedReport(){
   }).join('');
   renderFinishedReport();
   ov.hidden = false; document.body.classList.add('impact-open');
+  try { applyBrand(); } catch (e){}
 }
 function closeFinishedReport(){
   var ov = document.getElementById('finishedOverlay'); if (ov) ov.hidden = true;
   document.body.classList.remove('impact-open');
+  try { applyBrand(); } catch (e){}
 }
 function printFinishedReport(){
   var co = finishedState.company, oldTitle = document.title, scope = co === 'Geral' ? 'Todas (JKA + Prestige)' : co;
@@ -5090,6 +5092,7 @@ function initFinishedReport(){
     finishedState.company = b.getAttribute('data-company');
     [].forEach.call(this.querySelectorAll('button'), function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
     renderFinishedReport();
+    try { applyBrand(); } catch (e){}
   });
   document.addEventListener('keydown', function(e){
     var ov = document.getElementById('finishedOverlay');
@@ -5523,8 +5526,9 @@ var BRAND = { JKA: ['JKA', 'CONSTRUCTION INC.', 'brand/jka-simbolo-branco.png'],
 var shellTxt0 = null;
 function applyBrand(){
   var co = currentUserCompanyScope || null;
-  var impOv = document.getElementById('impactOverlay');
+  var impOv = document.getElementById('impactOverlay'), finOv = document.getElementById('finishedOverlay');
   if (!co && impOv && !impOv.hidden) co = (impactState && impactState.company !== 'Geral') ? impactState.company : null;   // Análise de impacto: cor da empresa escolhida no próprio relatório
+  else if (!co && finOv && !finOv.hidden) co = finishedState.company !== 'Geral' ? finishedState.company : null;   // Projetos finalizados: idem
   else if (!co && emailsView()) co = emailsCo || null;
   else if (!co && state.companies && state.companies.size === 1){
     var all = {}; (DATA || []).forEach(function(d){ if (d && d.company) all[d.company] = 1; });
