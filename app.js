@@ -2451,6 +2451,10 @@ async function persistState(){
     showToast('Supabase não configurado (config.js) — alteração aplicada só nesta visualização.', 'warn');
     return true;
   }
+  if (!spiDataComplete){
+    showToast('Gravação bloqueada: os lançamentos não foram carregados por completo. Recarregue a página (Ctrl+F5) antes de salvar.', 'error');
+    return false;
+  }
   try {
     // trava de segurança: nunca regrava a tabela com bem menos lançamentos do que existem no banco
     // (ex.: aba aberta com dados não carregados / vazios) — evita apagar o histórico inteiro
@@ -2507,12 +2511,29 @@ async function publishWeek(weekLabel){
   }
 }
 
+// O Supabase devolve no máximo 1000 linhas por consulta: lê spi_records em páginas
+// e confere o total com o banco antes de aceitar os dados.
+var spiDataComplete = false; // só true quando todos os lançamentos do banco foram carregados
+async function fetchAllSpiRecords(){
+  var all = [], total = null;
+  do {
+    var res = await supabaseClient.from('spi_records').select('*', { count: 'exact' })
+      .order('date', { ascending: true }).order('row_key', { ascending: true })
+      .range(all.length, all.length + 999);
+    if (res.error) throw res.error;
+    total = res.count;
+    var page = res.data || [];
+    all = all.concat(page);
+  } while (page.length && all.length < total);
+  if (total === null || all.length !== total) throw new Error('Carga incompleta de spi_records: ' + all.length + ' de ' + total);
+  return all;
+}
 async function loadData(){
   if (!supabaseClient){ DATA = []; return; }
+  spiDataComplete = false;
   try {
-    var res = await supabaseClient.from('spi_records').select('*').order('date', { ascending: true });
-    if (res.error) throw res.error;
-    DATA = (res.data || []).map(rowToRecord);
+    DATA = (await fetchAllSpiRecords()).map(rowToRecord);
+    spiDataComplete = true;
   } catch (e) {
     showToast('Não foi possível carregar os dados do Supabase.', 'error');
     DATA = [];
