@@ -2173,7 +2173,11 @@ function nextWeekLabel(label){
   nextMonday.setUTCDate(monday.getUTCDate() + 7);
   return weekLabelFromMonday(nextMonday);
 }
-function bandOf(pct){ return pct <= 0.45 ? '0-45%' : (pct <= 0.90 ? '45-90%' : '90%+'); }
+// faixas de % concluído: calculadas sempre pelo % (o limite superior pertence à faixa: 90% fica em 45-90%, 95% em 90-95%)
+var PCT_BANDS = ['0-45%', '45-90%', '90-95%', '95-100%'];
+function bandOf(pct){ return pct <= 0.45 ? PCT_BANDS[0] : (pct <= 0.90 ? PCT_BANDS[1] : (pct <= 0.95 ? PCT_BANDS[2] : PCT_BANDS[3])); }
+// coluna "band" do banco: continua no formato de 3 faixas, porque o conector do SPI (spi-mcp) lê esse valor
+function dbBandOf(pct){ return pct <= 0.45 ? '0-45%' : (pct <= 0.90 ? '45-90%' : '90%+'); }
 function projectLabel(d){ return d.id ? (d.id + ' — ' + d.project) : d.project; }
 function newRowKey(){
   return (window.crypto && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
@@ -2418,7 +2422,7 @@ function recordToRow(d){
     row_key: d.rowKey, id: d.id, company: d.company, project: d.project, scope: d.scope,
     cr: d.cr, baseline_duration: d.baseline_duration, finish_variance: d.finish_variance,
     schedule_duration: d.schedule_duration, spi: d.spi, week: d.week, date: d.date,
-    pct_complete: d.pct_complete, band: d.band,
+    pct_complete: d.pct_complete, band: dbBandOf(d.pct_complete),
     // pm_email/pm_name/email_sent_at precisam ser preservados aqui — sem
     // isso, todo save() (persistState apaga e reinsere a tabela inteira)
     // perdia esses campos.
@@ -2433,7 +2437,7 @@ function rowToRecord(r){
     rowKey: r.row_key, id: r.id, company: r.company, project: r.project, scope: r.scope,
     cr: r.cr, baseline_duration: r.baseline_duration, finish_variance: r.finish_variance,
     schedule_duration: r.schedule_duration, spi: r.spi, week: r.week, date: r.date,
-    pct_complete: r.pct_complete, band: r.band,
+    pct_complete: r.pct_complete, band: bandOf(r.pct_complete),
     pm_email: r.pm_email || null, pm_name: r.pm_name || null,
     email_sent_at: r.email_sent_at || null,
     awaiting_review: !!r.awaiting_review,
@@ -3731,7 +3735,7 @@ function computeWeeklyComparison(currentWeek, previousWeek){
   var globalDelta = (curSpi !== null && prevSpi !== null) ? (curSpi - prevSpi) : null;
 
   // SPI por faixa de % físico (semana anterior x atual) e projetos que mudaram de faixa
-  var BAND_ORDER = ['0-45%', '45-90%', '90%+'];
+  var BAND_ORDER = PCT_BANDS;
   var bandRank = function(b){ var i = BAND_ORDER.indexOf(b); return i < 0 ? 9 : i; };
   var bandChanges = [];
   curRows.forEach(function(d){
@@ -5292,7 +5296,7 @@ function renderBandBreakdown(rows){
   var tbody = document.getElementById('bandBreakdownBody');
   if (!tbody) return;
   tbody.innerHTML = '';
-  var order = ['0-45%', '45-90%', '90%+'];
+  var order = PCT_BANDS;
   order.forEach(function(band){
     var list = rows.filter(function(d){ return d.band === band; });
     var tr = document.createElement('tr');
