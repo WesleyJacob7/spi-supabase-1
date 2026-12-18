@@ -45,7 +45,7 @@ function buildServer() {
 
   server.registerTool('spi_por_faixa_fisico', {
     title: 'SPI por % físico concluído', annotations: RO,
-    description: 'SPI ponderado por faixa de % físico concluído (0-45%, 45-90%, 90%+) na semana, com comparação com a semana anterior, projetos que entraram/saíram de cada faixa e a lista de projetos de cada faixa.',
+    description: 'SPI ponderado por faixa de % físico concluído (0-45%, 45-90%, 90-95%, 95-100%) na semana, com comparação com a semana anterior, projetos que entraram/saíram de cada faixa e a lista de projetos de cada faixa.',
     inputSchema: { semana, empresa, escopo, somente_publicadas: somentePub },
   }, async (a) => { try { const ctx = await loadCtx(); const w = L.resolveWeek(ctx, a.semana, a.somente_publicadas); return ok(L.byBand(ctx, w, a)) } catch (e) { return fail(e) } })
 

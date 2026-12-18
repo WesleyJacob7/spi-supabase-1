@@ -1,7 +1,9 @@
 // Lógica do Dashboard SPI (mesmas regras do site spi-supabase-1):
 // SPI ponderado = Σ baseline ÷ Σ duração do schedule; faixas Bom > 1,00 · Atenção 0,85–1,00 · Crítico < 0,85;
 // projetos excluídos somem de todas as semanas; encerrados somem da semana de encerramento em diante.
-export const BANDS = ['0-45%', '45-90%', '90%+'];
+export const BANDS = ['0-45%', '45-90%', '90-95%', '95-100%'];
+// faixa calculada pelo % concluído, igual a bandOf do site (o limite superior pertence à faixa); a coluna "band" do banco não é usada
+export function bandOf(p) { const v = Number(p) || 0; return v <= 0.45 ? BANDS[0] : (v <= 0.90 ? BANDS[1] : (v <= 0.95 ? BANDS[2] : BANDS[3])); }
 export function statusOf(spi) { return spi > 1 ? 'Bom' : (spi >= 0.85 ? 'Atenção' : 'Crítico'); }
 export function weighted(list) {
   let b = 0, s = 0;
@@ -16,7 +18,8 @@ const norm = (t) => String(t || '').trim().toLowerCase();
 export function prepare(rows, state) {
   const excluded = new Set((state && state.excluded_projects) || []);
   const ended = (state && state.ended_projects) || {};
-  const data = rows.filter((d) => !excluded.has(d.project) && !(ended[d.project] && d.week >= ended[d.project]));
+  const data = rows.filter((d) => !excluded.has(d.project) && !(ended[d.project] && d.week >= ended[d.project]))
+    .map((d) => ({ ...d, band: bandOf(d.pct_complete) }));
   const weeks = [...new Set(data.map((d) => d.week))].sort();
   return { data, weeks, published: (state && state.published_week) || null };
 }

@@ -2176,7 +2176,7 @@ function nextWeekLabel(label){
 // faixas de % concluído: calculadas sempre pelo % (o limite superior pertence à faixa: 90% fica em 45-90%, 95% em 90-95%)
 var PCT_BANDS = ['0-45%', '45-90%', '90-95%', '95-100%'];
 function bandOf(pct){ return pct <= 0.45 ? PCT_BANDS[0] : (pct <= 0.90 ? PCT_BANDS[1] : (pct <= 0.95 ? PCT_BANDS[2] : PCT_BANDS[3])); }
-// coluna "band" do banco: continua no formato de 3 faixas, porque o conector do SPI (spi-mcp) lê esse valor
+// coluna "band" do banco: continua no formato antigo de 3 faixas; nem o site nem o conector (spi-mcp) leem esse valor, os dois calculam pelo %
 function dbBandOf(pct){ return pct <= 0.45 ? '0-45%' : (pct <= 0.90 ? '45-90%' : '90%+'); }
 function projectLabel(d){ return d.id ? (d.id + ' — ' + d.project) : d.project; }
 function newRowKey(){
