@@ -4384,10 +4384,10 @@ function computeImpact(week, company){
   res.dragTop = res.drag.slice(0, 10);
   var topGap = res.dragTop.reduce(function(a, x){ return a + x.gap; }, 0);
   res.dragTopGlobal = Sc - topGap > 0 ? Bc / (Sc - topGap) : null;
-  // reta final: projetos Críticos com 97% ou mais de físico — quanto o Global mudaria se já estivessem concluídos (saíssem do cálculo).
+  // reta final: projetos Críticos da faixa 95-100% de físico — quanto o Global mudaria se já estivessem concluídos (saíssem do cálculo).
   // Contribuição de cada um = (Global atual × duração do schedule − baseline) ÷ (Σ duração − Σ duração dos projetos da reta final):
   // é aditiva, então a soma das contribuições é exatamente a variação do Global sem esses projetos.
-  var tailRows = cur.filter(function(d){ return Math.round((Number(d.pct_complete) || 0) * 100) >= IMPACT_TAIL_PCT && statusOf(Number(d.spi)) === 'crit'; });
+  var tailRows = cur.filter(function(d){ return impactIsTail(d) && statusOf(Number(d.spi)) === 'crit'; });
   var tB = sum(tailRows, 'baseline_duration'), tS = sum(tailRows, 'schedule_duration');
   res.tail = null;
   if (tailRows.length && Sc - tS > 0){
@@ -4418,8 +4418,8 @@ function computeImpact(week, company){
     res.tail = { Gt: Gt, show: tShow, count: titems.length, groups: groups, spiTail: tS > 0 ? tB / tS : null, tB: tB, tS: tS, gap: titems.reduce(function(a, x){ return a + Math.max(x.gap, 0); }, 0),
       stuckCount: titems.filter(function(x){ return x.stuck >= 1; }).length };
   }
-  // todos os projetos com 97% ou mais (qualquer status): SPI de cada um e SPI do grupo (Σ baseline ÷ Σ duração do schedule)
-  var allTail = cur.filter(function(d){ return Math.round((Number(d.pct_complete) || 0) * 100) >= IMPACT_TAIL_PCT; });
+  // todos os projetos da faixa 95-100% (qualquer status): SPI de cada um e SPI do grupo (Σ baseline ÷ Σ duração do schedule)
+  var allTail = cur.filter(function(d){ return impactIsTail(d); });
   res.tailAll = null;
   if (allTail.length){
     var aB = sum(allTail, 'baseline_duration'), aS = sum(allTail, 'schedule_duration');
@@ -4444,12 +4444,15 @@ function computeImpact(week, company){
   }
   return res;
 }
-var IMPACT_TAIL_PCT = 97;
-// quadro "todos os projetos com 97% ou mais" (qualquer status), com o SPI de cada um e o SPI do grupo
+// reta final = faixa 95-100% do painel (acima de 95%; quem está em 95% fica na faixa 90-95%, como em bandOf)
+var IMPACT_TAIL_BAND = PCT_BANDS[3];
+function impactIsTail(d){ return bandOf(Math.round((Number(d.pct_complete) || 0) * 100) / 100) === IMPACT_TAIL_BAND; }
+// quadro "todos os projetos da faixa 95-100%" (qualquer status), com o SPI de cada um e o SPI do grupo
 function impactDaysAbs(v){ var r = Math.round(v * 10) / 10; return r.toLocaleString('pt-BR', { minimumFractionDigits: r % 1 === 0 ? 0 : 1, maximumFractionDigits: 1 }); }
 function impactTailAllHtml(r, showCo){
   var A = r.tailAll; if (!A) return '';
-  var h = '<h4 style="margin:16px 0 4px">Todos os projetos com ' + IMPACT_TAIL_PCT + '% ou mais <span class="ir-h-note">' + A.count + ' projeto' + (A.count === 1 ? '' : 's') + ' · qualquer status</span></h4>'
+  // bloco único: no PDF o título não se separa da tabela na quebra de página
+  var h = '<div style="break-inside:avoid;page-break-inside:avoid"><h4 style="margin:16px 0 4px">Todos os projetos da faixa ' + IMPACT_TAIL_BAND + ' <span class="ir-h-note">' + A.count + ' projeto' + (A.count === 1 ? '' : 's') + ' · qualquer status</span></h4>'
     + '<div class="ir-tw"><table class="ir-table ir-fixed"><colgroup><col style="width:46%"><col style="width:18%"><col style="width:18%"><col style="width:18%"></colgroup>'
     + '<thead><tr><th>Projeto</th><th class="num">% avanço</th><th class="num">SPI</th><th class="num">Status</th></tr></thead><tbody>';
   var lbl = { good: 'Bom', warn: 'Atenção', crit: 'Crítico' };
@@ -4467,7 +4470,7 @@ function impactTailAllHtml(r, showCo){
       + '<td class="num"><b class="' + statusOf(A.Gwithout) + '">' + fmtSpi(A.Gwithout) + '</b></td><td class="num"><b class="' + cW + '">' + impactSigned(dW, 3) + '</b></td></tr>';
   }
   return h + '</tbody></table></div>'
-    + (A.Gwithout !== null ? '<p class="ir-muted" style="margin:6px 0 0">Se os ' + A.count + ' projetos com ' + IMPACT_TAIL_PCT + '% ou mais saíssem do acompanhamento (fora do cálculo), o SPI Global ' + (showCo ? '' : 'de ' + impactEsc(r.company) + ' ') + 'iria de ' + fmtSpi(r.Gc) + ' para <b>' + fmtSpi(A.Gwithout) + '</b>.</p>' : '');
+    + (A.Gwithout !== null ? '<p class="ir-muted" style="margin:6px 0 0">Se os ' + A.count + ' projetos da faixa ' + IMPACT_TAIL_BAND + ' saíssem do acompanhamento (fora do cálculo), o SPI Global ' + (showCo ? '' : 'de ' + impactEsc(r.company) + ' ') + 'iria de ' + fmtSpi(r.Gc) + ' para <b>' + fmtSpi(A.Gwithout) + '</b>.</p>' : '') + '</div>';
 }
 // semanas seguidas, antes da semana analisada, em que o % físico do projeto ficou igual ao atual (não avançou)
 function impactWeeksStuck(project, week, company){
@@ -4693,8 +4696,8 @@ function renderImpactReport(){
   if (r.tail){
     var T = r.tail;
     var tCls = T.show > 0.0005 ? 'good' : (T.show < -0.0005 ? 'crit' : '');
-    h += '<section class="ir-sec"><h3>Reta final — projetos críticos com ' + IMPACT_TAIL_PCT + '% ou mais <span class="ir-h-note">' + T.count + ' projeto' + (T.count === 1 ? '' : 's') + ' · ' + impactDays(T.gap) + ' dias de atraso no término</span></h3>'
-      + '<div class="ir-summary"><p>Projetos em status Crítico que chegam ao fim e não fecham os últimos ' + (100 - IMPACT_TAIL_PCT) + '%: continuam no cálculo com o atraso já consolidado. '
+    h += '<section class="ir-sec"><h3>Reta final — projetos críticos da faixa ' + IMPACT_TAIL_BAND + ' <span class="ir-h-note">' + T.count + ' projeto' + (T.count === 1 ? '' : 's') + ' · ' + impactDays(T.gap) + ' dias de atraso no término</span></h3>'
+      + '<div class="ir-summary"><p>Projetos em status Crítico que chegam ao fim e não fecham os últimos 5%: continuam no cálculo com o atraso já consolidado. '
       + 'Se ' + (T.count === 1 ? 'este projeto já estivesse concluído' : 'estes ' + T.count + ' projetos já estivessem concluídos') + ' (fora do cálculo), o SPI Global ' + (showCo ? '' : 'de ' + impactEsc(r.company) + ' ')
       + 'iria de ' + fmtSpi(r.Gc) + ' para <b>' + fmtSpi(T.Gt) + '</b> (<span class="' + tCls + '">' + impactSigned(T.show, 3) + '</span>).'
       + (T.spiTail !== null ? ' SPI ' + (T.count === 1 ? 'deste projeto' : 'destes ' + T.count + ' projetos juntos') + ': <b><span class="crit">' + fmtSpi(T.spiTail) + '</span></b> (' + impactDaysAbs(T.tB) + ' dias de baseline ÷ ' + impactDaysAbs(T.tS) + ' dias de schedule).' : '')
@@ -4717,9 +4720,9 @@ function renderImpactReport(){
       });
     });
     h += '<tr class="ir-group"><td colspan="5"><b>Total</b> <span class="ir-muted">·' + (T.spiTail !== null ? ' SPI dos críticos ' + fmtSpi(T.spiTail) + ' ·' : '') + ' SPI Global ' + fmtSpi(r.Gc) + ' → ' + fmtSpi(T.Gt) + '</span></td><td class="num"><b class="' + tCls + '">' + impactSigned(T.show, 3) + '</b></td></tr>';
-    h += '</tbody></table></div><p class="ir-muted" style="margin:6px 0 0">"Impacto no Global se concluído" = parte de cada projeto na variação do SPI Global se todos os projetos críticos da reta final saíssem do cálculo; a soma é a variação total. "Físico parado" = semanas seguidas, antes desta, com o mesmo % de avanço. Projetos com SPI abaixo do Global puxam o Global para baixo enquanto não são concluídos.</p>' + impactTailAllHtml(r, showCo) + '</section>';
+    h += '</tbody></table></div><p class="ir-muted" style="margin:6px 0 0">"Impacto no Global se concluído" = parte de cada projeto na variação do SPI Global se todos os projetos críticos da reta final saíssem do cálculo; a soma é a variação total. "Físico parado" = semanas seguidas, antes desta, com o mesmo % de avanço. Faixa ' + IMPACT_TAIL_BAND + ' = avanço acima de 95% (projeto em 95% fica na faixa 90-95%). Projetos com SPI abaixo do Global puxam o Global para baixo enquanto não são concluídos.</p>' + impactTailAllHtml(r, showCo) + '</section>';
   } else if (r.tailAll){
-    h += '<section class="ir-sec"><h3>Projetos com ' + IMPACT_TAIL_PCT + '% ou mais</h3>' + impactTailAllHtml(r, showCo) + '</section>';
+    h += '<section class="ir-sec"><h3>Projetos da faixa ' + IMPACT_TAIL_BAND + '</h3>' + impactTailAllHtml(r, showCo) + '</section>';
   }
   if (r.neutral.length){
     // projetos cujo término e baseline não mudaram desde a semana anterior: não mexeram na VARIAÇÃO do Global nesta semana,
