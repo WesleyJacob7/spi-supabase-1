@@ -3016,7 +3016,7 @@ function updateChartHeading(mode, name, count){
     if (svg) svg.setAttribute('aria-label', 'Grade com o histórico de SPI por semana de cada projeto da seleção atual');
   } else {
     if (titleEl) titleEl.textContent = 'Dispersão — SPI por % físico concluído';
-    if (noteEl) noteEl.textContent = 'cada ponto = um projeto na semana selecionada. Clique em um ponto para ver o histórico de SPI por semana. Use os botões de status para ocultar pontos.';
+    if (noteEl) noteEl.textContent = 'cada ponto = um projeto na semana selecionada. Clique em um ponto para ver o histórico de SPI por semana. Use os botões de status para ocultar pontos e recalcular o SPI Global só com os projetos exibidos.';
     if (backBtn) backBtn.hidden = true;
     if (gridBtn) gridBtn.hidden = false;
     if (statusPills) statusPills.hidden = false;
@@ -5603,8 +5603,13 @@ function render(){
   var withSpi = rows.filter(function(d){ return typeof d.spi === 'number' && d.pct_complete > 0; });
   // SPI Global = Σ Duração Base / Σ Duração Programada (ponderado pelo porte de cada
   // projeto, não a média simples dos SPIs individuais) — mesma fórmula da planilha de origem.
-  var sumBase = rows.reduce(function(a, d){ return a + (Number(d.baseline_duration) || 0); }, 0);
-  var sumSched = rows.reduce(function(a, d){ return a + (Number(d.schedule_duration) || 0); }, 0);
+  // Os botões de status (Bom/Atenção/Crítico) também recortam este cálculo: entra no SPI só quem continua exibido no gráfico.
+  var statusOn = ['good', 'warn', 'crit'].filter(function(k){ return state.companyStatusFilter[k]; });
+  var spiFiltered = statusOn.length < 3;
+  var sumOf = function(list, k){ return list.reduce(function(a, d){ return a + (Number(d[k]) || 0); }, 0); };
+  var spiRows = spiFiltered ? rows.filter(function(d){ return state.companyStatusFilter[statusOf(d.spi)]; }) : rows;
+  var sumBase = sumOf(spiRows, 'baseline_duration');
+  var sumSched = sumOf(spiRows, 'schedule_duration');
   var spiGlobal = sumSched > 0 ? sumBase / sumSched : 0;
   var good = rows.filter(function(d){ return d.pct_complete > 0 && statusOf(d.spi) === 'good'; }).length;
   var warn = rows.filter(function(d){ return d.pct_complete > 0 && statusOf(d.spi) === 'warn'; }).length;
@@ -5616,7 +5621,12 @@ function render(){
   // cor do SPI Global conforme a faixa (Bom > 1,00 · Atenção 0,85–1,00 · Crítico < 0,85), mesma regra de statusOf
   kpiAvgSpiEl.classList.remove('good', 'warn', 'crit');
   if (sumSched > 0) kpiAvgSpiEl.classList.add(statusOf(spiGlobal));
-  document.getElementById('kpiAvgSpiSub').textContent = 'ponderado por duração · ' + rows.length + ' projeto(s)';
+  // com filtro ligado, o texto diz o que entrou na conta e mantém o SPI de todos à vista, para não ser lido como o SPI oficial da semana
+  var schedAll = sumOf(rows, 'schedule_duration');
+  document.getElementById('kpiAvgSpiSub').textContent = !spiFiltered
+    ? 'ponderado por duração · ' + rows.length + ' projeto(s)'
+    : (statusOn.length ? 'só ' + statusOn.map(function(k){ return statusLabel[k]; }).join(' + ') + ' · ' + spiRows.length + ' de ' + rows.length + ' projetos' : 'nenhum status selecionado')
+      + (schedAll > 0 ? ' · todos: ' + fmtSpi(sumOf(rows, 'baseline_duration') / schedAll) : '');
   document.getElementById('kpiGood').textContent = good;
   document.getElementById('kpiGoodSub').textContent = withSpi.length ? Math.round(good / withSpi.length * 100) + '% da seleção' : ' ';
   document.getElementById('kpiWarn').textContent = warn;
