@@ -1543,7 +1543,7 @@ async function refreshPmEmailLogSummary(){
     if (res.error) throw res.error;
     var summary = {};
     (res.data || []).forEach(function(ev){
-      var s = summary[ev.project] || (summary[ev.project] = { lastReminder: null, lastReply: null, lastEmailSent: null, firstEmailSent: null, lastEmailSentStatus: null, lastEmailSentSpiValue: null, lastEmailSentRefDate: null });
+      var s = summary[ev.project] || (summary[ev.project] = { lastReminder: null, lastReply: null, lastEmailSent: null, lastEmailSentStatus: null, lastEmailSentSpiValue: null, lastEmailSentRefDate: null });
       if (ev.kind === 'reminder_sent'){
         if (!s.lastReminder || new Date(ev.created_at) > new Date(s.lastReminder)) s.lastReminder = ev.created_at;
       } else if (ev.kind === 'pm_reply'){
@@ -1557,11 +1557,6 @@ async function refreshPmEmailLogSummary(){
           s.lastEmailSentStatus = ev.spi_status || null;
           s.lastEmailSentSpiValue = (ev.spi_value !== null && ev.spi_value !== undefined && ev.spi_value !== '' && !isNaN(Number(ev.spi_value))) ? Number(ev.spi_value) : null;
           s.lastEmailSentRefDate = ev.ref_date || null;
-        }
-        // primeiro e-mail original já enviado a este projeto — define o
-        // "dia-âncora" do ciclo mensal (ver projectEmailDueInfo).
-        if (!s.firstEmailSent || new Date(ev.created_at) < new Date(s.firstEmailSent)){
-          s.firstEmailSent = ev.created_at;
         }
       }
     });
@@ -1631,45 +1626,31 @@ function latestWeekRows(){
 }
 
 /* ---------- ciclo mensal do e-mail original ("primeiro e-mail") ----------
-   Cada projeto tem seu "dia-âncora" fixado pelo dia do mês do 1º e-mail
-   original já enviado a ele (guardado em pmEmailLogSummary[project].
-   firstEmailSent) — ex.: 1º envio dia 5, vence sempre dia 5 dos meses
-   seguintes, mesmo que os envios reais aconteçam um pouco antes/depois.
-   Usado para (a) liberar "Lembrar PM" nas semanas seguintes sem precisar
-   reenviar o e-mail original toda semana, e (b) o card "E-mail original
-   pendente". */
+   O e-mail de cada projeto vence 1 mês depois do ÚLTIMO e-mail original
+   enviado (pmEmailLogSummary[project].lastEmailSent) — ex.: enviado em 09/12,
+   vence em 09/01. Usado para (a) liberar "Lembrar PM" nas semanas seguintes
+   sem precisar reenviar o e-mail original toda semana, e (b) o card "E-mail
+   original pendente". */
 function isoDateOnly(d){
   var pad = function(n){ return String(n).padStart(2, '0'); };
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 function daysInMonth(year, monthIndex0){ return new Date(year, monthIndex0 + 1, 0).getDate(); }
-// Data (dentro do mês de refDate, ou do mês anterior, se o dia-âncora ainda
-// não chegou neste mês) mais recente com dia == anchorDay que seja <=
-// refDate — ajustada pro último dia do mês quando ele for mais curto que o
-// dia-âncora (ex.: âncora dia 31 num mês de 30 dias vira dia 30).
-function monthlyAnchorOnOrBefore(anchorDay, refDate){
-  var y = refDate.getFullYear(), m = refDate.getMonth();
-  var day = Math.min(anchorDay, daysInMonth(y, m));
-  var candidate = new Date(y, m, day);
-  if (candidate > refDate){
-    m -= 1;
-    if (m < 0){ m = 11; y -= 1; }
-    day = Math.min(anchorDay, daysInMonth(y, m));
-    candidate = new Date(y, m, day);
-  }
-  return candidate;
+// Mesmo dia no mês seguinte, ajustado pro último dia quando o mês é mais curto
+// (ex.: 31/01 vence em 28/02). Sem hora: vence já no começo do dia.
+function oneMonthAfter(date){
+  var y = date.getFullYear(), m = date.getMonth() + 1;
+  if (m > 11){ m = 0; y += 1; }
+  return new Date(y, m, Math.min(date.getDate(), daysInMonth(y, m)));
 }
 // Situação do e-mail original de um projeto: 'never' (nunca enviado),
-// 'overdue' (já passou do dia-âncora deste ciclo sem um envio depois dele)
-// ou 'ok' (enviado dentro do ciclo atual — "Lembrar PM" pode ser usado).
+// 'overdue' (já passou 1 mês do último envio) ou 'ok' (enviado há menos de
+// 1 mês — "Lembrar PM" pode ser usado).
 function projectEmailDueInfo(project){
   var s = pmEmailLogSummary[project];
-  if (!s || !s.firstEmailSent) return { status: 'never' };
-  var anchorDay = new Date(s.firstEmailSent).getDate();
-  var cycleAnchor = monthlyAnchorOnOrBefore(anchorDay, new Date());
-  var lastSent = s.lastEmailSent ? new Date(s.lastEmailSent) : null;
-  if (!lastSent || lastSent < cycleAnchor) return { status: 'overdue', dueDate: cycleAnchor };
-  return { status: 'ok' };
+  if (!s || !s.lastEmailSent) return { status: 'never' };
+  var due = oneMonthAfter(new Date(s.lastEmailSent));
+  return { status: new Date() >= due ? 'overdue' : 'ok', dueDate: due };
 }
 
 function reminderAlertLists(){
@@ -1863,8 +1844,7 @@ function renderReminderAlert(){
 /* ---------- aviso "e-mail original pendente" (painel do Wesley) ----------
    Lista, entre os projetos da semana mais recente, quem nunca recebeu o
    e-mail de acompanhamento de SPI (projeto novo ou esquecido) ou já passou
-   do dia-âncora do ciclo mensal (ver projectEmailDueInfo) sem um reenvio
-   depois dele. Ação aqui é sempre reenviar o e-mail ORIGINAL — diferente do
+   1 mês do último envio (ver projectEmailDueInfo). Ação aqui é sempre reenviar o e-mail ORIGINAL — diferente do
    card "Lembretes pendentes", que é sobre responder um e-mail já enviado
    dentro do ciclo atual. Só existe na visão admin (index.html). */
 function emailDueAlertList(){
