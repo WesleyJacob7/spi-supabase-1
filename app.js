@@ -27,26 +27,22 @@ var COMPANY_SPI_PANEL = {
 };
 
 /* ---------- login ----------
-   Edite a lista abaixo para definir quem pode entrar no painel: um objeto
-   { name, password } por pessoa. ATENÇÃO: como este é um arquivo HTML aberto
-   direto no navegador, esse nome e senha ficam visíveis para quem abrir o
-   código-fonte do arquivo — isso funciona como uma tela de acesso simples
-   para afastar quem não deveria estar olhando, não como segurança de verdade
-   (não use senhas que você usa em outros lugares). */
-// JKA e Prestige acessam pelo link com "?empresa=JKA" / "?empresa=Prestige" —
-// sem senha, sem tela de login, somente leitura (companyScope restringe os
-// dados, role 'viewer' esconde toda a edição). Só Wesley Jacob usa a tela de
-// login com senha; as demais entradas seguem no array só pelo companyScope.
+   Os usuários com senha (administradores) ficam no Supabase, na tabela
+   private_admin, com a senha criptografada e sem leitura pública. O painel só
+   conversa com ela pelas funções spi_login, spi_change_password etc. (mesmo
+   processo do site dos dossiês). Aqui ficam só as visões somente leitura, que
+   entram pelo link próprio, sem senha (companyScope restringe os dados). */
 var AUTH_USERS = [
-  { name: 'Wesley Jacob', password: 'wj@123', role: 'admin', companyScope: null },
-  { name: 'JKA Construction Inc.', password: null, role: 'viewer', companyScope: 'JKA' },
-  { name: 'Prestige Construction Group', password: null, role: 'viewer', companyScope: 'Prestige' },
+  { name: 'JKA Construction Inc.', role: 'viewer', companyScope: 'JKA' },
+  { name: 'Prestige Construction Group', role: 'viewer', companyScope: 'Prestige' },
   // site geral.html: somente leitura, as duas empresas juntas (com filtro de
   // empresa), sem nada de e-mail aos PMs — SPI_FORCED_VIEW = 'Geral'.
-  { name: 'JKA + Prestige', password: null, role: 'viewer', companyScope: null, generalView: true }
+  { name: 'JKA + Prestige', role: 'viewer', companyScope: null, generalView: true }
 ];
 var AUTH_SESSION_KEY = 'spi-auth-user';
-var authOverrides = {}; // { nome: novaSenha } — senhas trocadas pela tela "Alterar senha", sobrepõem AUTH_USERS
+var AUTH_PW_KEY = 'spi-auth-pw';
+var AUTH_LAST_KEY = 'spi-last-user';
+var currentPassword = null; // só nesta aba: as funções de senha do Supabase conferem a cada chamada
 // Até qual semana (formato "AAAA-SS", igual a d.week) os dados ficam visíveis
 // para os sites somente leitura (JKA/Prestige) — ver publishWeek() e o filtro
 // em boot(). null = sem corte (mostra tudo), estado só possível antes da
@@ -58,55 +54,45 @@ var currentUserRole = 'admin';
 var currentUserCompanyScope = null;
 function isAdminUser(){ return currentUserRole === 'admin'; }
 
-// A troca de senha (só usada por Wesley Jacob) fica dentro do mesmo "estado"
-// publicado que os lançamentos — ver persistState()/buildPublishHtml() mais
-// abaixo, perto de persistData().
-async function loadAuthOverrides(){
-  if (!supabaseClient){ authOverrides = {}; publishedWeek = null; return; }
+async function loadPublishedWeek(){
+  publishedWeek = null;
+  if (!supabaseClient) return;
   try {
-    // published_week vem junto nessa mesma consulta (mesma linha única de
-    // app_state) para não precisar de mais uma ida ao banco — é usado logo
-    // depois, em boot(), para cortar os dados dos sites somente leitura.
-    var res = await supabaseClient.from('app_state').select('auth_overrides, published_week').eq('id', 'global').maybeSingle();
-    authOverrides = (res.data && res.data.auth_overrides && typeof res.data.auth_overrides === 'object') ? res.data.auth_overrides : {};
+    var res = await supabaseClient.from('app_state').select('published_week').eq('id', 'global').maybeSingle();
     publishedWeek = (res.data && res.data.published_week) || null;
-  } catch (e) {
-    authOverrides = {};
-    publishedWeek = null;
-  }
+  } catch (e) { /* sem corte carregado */ }
 }
-async function persistAuthOverrides(){
-  return await persistState();
+function authRpc(fn, args){
+  if (!supabaseClient) return Promise.resolve({ data: null, error: { message: 'Supabase não configurado' } });
+  return Promise.resolve(supabaseClient.rpc(fn, args)).catch(function(e){ return { data: null, error: { message: String((e && e.message) || e) } }; });
 }
-function passwordFor(name){
-  if (Object.prototype.hasOwnProperty.call(authOverrides, name)) return authOverrides[name];
-  var u = AUTH_USERS.find(function(u){ return u.name === name; });
-  return u ? u.password : undefined;
-}
-
-function tryRestoreSession(){
+function restoreSavedSession(){
   try {
-    var saved = sessionStorage.getItem(AUTH_SESSION_KEY);
-    if (saved && AUTH_USERS.some(function(u){ return u.name === saved; })) return saved;
+    var n = sessionStorage.getItem(AUTH_SESSION_KEY), p = sessionStorage.getItem(AUTH_PW_KEY);
+    if (n && p) return { name: n, password: p };
   } catch (e) { /* sessionStorage indisponível — pede login sempre */ }
   return null;
 }
-function persistSession(name){
-  try { sessionStorage.setItem(AUTH_SESSION_KEY, name); } catch (e) { /* login vale só para esta visualização */ }
+function persistSession(name, password){
+  try { sessionStorage.setItem(AUTH_SESSION_KEY, name); sessionStorage.setItem(AUTH_PW_KEY, password); } catch (e) { /* login vale só para esta visualização */ }
+  try { localStorage.setItem(AUTH_LAST_KEY, name); } catch (e) { /* só lembra o último nome */ }
 }
 function clearSession(){
-  try { sessionStorage.removeItem(AUTH_SESSION_KEY); } catch (e) { /* nada a limpar */ }
+  try { sessionStorage.removeItem(AUTH_SESSION_KEY); sessionStorage.removeItem(AUTH_PW_KEY); } catch (e) { /* nada a limpar */ }
 }
-function populateLoginUsers(){
+async function populateLoginUsers(){
   var sel = document.getElementById('loginUser');
   if (!sel) return;
+  var last = null; try { last = localStorage.getItem(AUTH_LAST_KEY); } catch (e) { /* sem lembrança */ }
+  var r = await authRpc('spi_login_users');
+  if (r.error || !r.data || !r.data.length) return; // fica a lista fixa do HTML
+  var chosen = sel.dataset.touched ? sel.value : (last || 'Wesley Jacob');
   sel.innerHTML = '';
-  // a tela de login só serve para o acesso com senha (Wesley Jacob); JKA e
-  // Prestige entram direto pelo link com "?empresa=", sem aparecer aqui.
-  AUTH_USERS.filter(function(u){ return u.role === 'admin'; }).forEach(function(u){
-    var opt = document.createElement('option'); opt.value = u.name; opt.textContent = u.name;
+  r.data.forEach(function(u){
+    var opt = document.createElement('option'); opt.value = u; opt.textContent = u;
     sel.appendChild(opt);
   });
+  if (r.data.indexOf(chosen) >= 0) sel.value = chosen;
 }
 function applyRolePermissions(){
   var admin = isAdminUser();
@@ -150,6 +136,7 @@ function applyRolePermissions(){
 function showDashboard(name){
   currentUser = name;
   var userRec = AUTH_USERS.find(function(u){ return u.name === name; });
+  // só chega aqui sem registro em AUTH_USERS quem passou pela senha (administrador)
   currentUserRole = (userRec && userRec.role) || 'admin';
   currentUserCompanyScope = (userRec && userRec.companyScope) || null;
   var loginScreen = document.getElementById('loginScreen');
@@ -171,15 +158,15 @@ function showDashboard(name){
   }
   applyRolePermissions();
   boot();
+  if (isAdminUser()) startPasswordHelpers();
 }
 function logout(){
   clearSession();
   location.reload();
 }
 async function initLogin(){
-  await loadAuthOverrides();
+  await loadPublishedWeek();
 
-  populateLoginUsers();
   var btnLogout = document.getElementById('btnLogout');
   if (btnLogout) btnLogout.addEventListener('click', logout);
   initChangePasswordModal();
@@ -208,80 +195,243 @@ async function initLogin(){
     if (viewUser){ showDashboard(viewUser.name); return; }
   }
 
-  var restored = tryRestoreSession();
-  if (restored){ showDashboard(restored); return; }
+  populateLoginUsers();
+  initLoginForms();
+  var saved = restoreSavedSession();
+  if (saved){
+    var chk = await authRpc('spi_login', { p_user: saved.name, p_password: saved.password });
+    if (!chk.error && chk.data){ currentPassword = saved.password; showDashboard(saved.name); return; }
+    if (!chk.error) clearSession();
+  }
+}
 
-  var form = document.getElementById('loginForm');
-  var errEl = document.getElementById('loginError');
-  if (form) form.addEventListener('submit', function(e){
+/* ---------- tela de login: entrar, primeiro acesso e "Esqueci minha senha" ---------- */
+function authEl(id){ return document.getElementById(id); }
+function setFormError(id, msg){
+  var e = authEl(id); if (!e) return;
+  e.textContent = msg || ''; e.classList.toggle('show', !!msg);
+}
+function initLoginForms(){
+  var form = authEl('loginForm'), forgot = authEl('forgotForm'), ask = authEl('askForm'), first = authEl('firstPwForm');
+  if (!form || !forgot || !ask || !first) return;
+  var sel = authEl('loginUser');
+  sel.addEventListener('change', function(){ sel.dataset.touched = '1'; });
+  function show(f, title, sub){
+    [form, forgot, ask, first].forEach(function(x){ x.hidden = x !== f; });
+    authEl('loginTitle').textContent = title; authEl('loginSub').textContent = sub;
+  }
+  function backToLogin(){
+    forgot.reset(); first.reset(); setFormError('loginError', ''); authEl('loginPassword').value = '';
+    show(form, 'Dashboard SPI', 'Entre com seu nome e senha para acessar o painel.');
+    authEl('loginPassword').focus();
+  }
+  function enter(user, pw){
+    currentPassword = pw; persistSession(user, pw);
+    form.reset(); forgot.reset(); first.reset();
+    showDashboard(user);
+  }
+  document.querySelectorAll('[data-lgback]').forEach(function(b){ b.addEventListener('click', backToLogin); });
+
+  var provisional = null; // { user, pw } de quem entrou com senha provisória
+  form.addEventListener('submit', async function(e){
     e.preventDefault();
-    var name = document.getElementById('loginUser').value;
-    var pass = document.getElementById('loginPassword').value;
-    var expected = passwordFor(name);
-    if (expected === undefined || pass !== expected){
-      errEl.textContent = 'Nome ou senha incorretos.';
-      errEl.classList.add('show');
-      document.getElementById('loginPassword').value = '';
-      document.getElementById('loginPassword').focus();
+    var user = sel.value, pw = authEl('loginPassword').value, bt = form.querySelector('[type=submit]');
+    bt.disabled = true;
+    var r = await authRpc('spi_login', { p_user: user, p_password: pw });
+    var mc = (!r.error && r.data) ? await authRpc('spi_must_change', { p_user: user, p_password: pw }) : null;
+    bt.disabled = false;
+    if (r.error || (mc && mc.error)){ setFormError('loginError', 'Não consegui conferir a senha agora. Tente de novo.'); return; }
+    if (!r.data){
+      setFormError('loginError', 'Nome ou senha incorretos.');
+      authEl('loginPassword').value = ''; authEl('loginPassword').focus();
       return;
     }
-    errEl.classList.remove('show');
-    persistSession(name);
-    showDashboard(name);
+    setFormError('loginError', '');
+    if (!mc.data){ enter(user, pw); return; }
+    provisional = { user: user, pw: pw };
+    first.reset(); setFormError('firstPwError', '');
+    show(first, 'Crie sua senha', 'Olá, ' + user.split(' ')[0] + '! Você entrou com uma senha provisória. Escolha uma senha nova para continuar.');
+    authEl('firstPw1').focus();
+  });
+
+  first.addEventListener('submit', async function(e){
+    e.preventDefault();
+    var n1 = authEl('firstPw1').value, n2 = authEl('firstPw2').value, bt = first.querySelector('[type=submit]');
+    if (n1.length < 6){ setFormError('firstPwError', 'A nova senha precisa ter pelo menos 6 caracteres.'); return; }
+    if (n1 !== n2){ setFormError('firstPwError', 'As duas senhas não são iguais.'); return; }
+    if (n1 === provisional.pw){ setFormError('firstPwError', 'A nova senha precisa ser diferente da provisória.'); return; }
+    bt.disabled = true;
+    var r = await authRpc('spi_change_password', { p_user: provisional.user, p_old: provisional.pw, p_new: n1 });
+    bt.disabled = false;
+    if (r.error){ setFormError('firstPwError', 'Não consegui salvar a senha. Volte ao login e tente de novo.'); return; }
+    enter(provisional.user, n1); showToast('Senha criada.', '');
+  });
+
+  var resetUser = null;
+  authEl('btnForgot').addEventListener('click', function(){
+    resetUser = sel.value; forgot.reset(); setFormError('forgotError', '');
+    show(forgot, 'Esqueci minha senha', 'Digite o código de recuperação de ' + resetUser + ' e escolha a senha nova.');
+    authEl('fgCode').focus();
+  });
+  forgot.addEventListener('submit', async function(e){
+    e.preventDefault();
+    var c = authEl('fgCode').value.trim(), n1 = authEl('fgNew1').value, n2 = authEl('fgNew2').value, bt = forgot.querySelector('[type=submit]');
+    if (n1.length < 6){ setFormError('forgotError', 'A nova senha precisa ter pelo menos 6 caracteres.'); return; }
+    if (n1 !== n2){ setFormError('forgotError', 'As duas senhas não são iguais.'); return; }
+    if (n1 === c){ setFormError('forgotError', 'A nova senha precisa ser diferente do código.'); return; }
+    setFormError('forgotError', ''); bt.disabled = true;
+    var r = await authRpc('spi_recovery_reset', { p_user: resetUser, p_code: c, p_new: n1 });
+    bt.disabled = false;
+    if (r.error){ setFormError('forgotError', 'Não consegui trocar a senha. Tente de novo.'); return; }
+    if (r.data === 'bloqueado'){ setFormError('forgotError', 'Muitas tentativas com código errado. Espere 30 minutos ou peça a liberação abaixo.'); return; }
+    if (r.data !== 'ok'){ setFormError('forgotError', 'Código incorreto ou ainda não cadastrado.'); authEl('fgCode').select(); return; }
+    enter(resetUser, n1); showToast('Senha trocada.', '');
+  });
+
+  var send = authEl('askSend');
+  authEl('btnNoCode').addEventListener('click', function(){
+    setFormError('askError', ''); send.hidden = false; send.disabled = false;
+    show(ask, 'Pedir liberação', 'Vamos avisar o outro administrador que ' + resetUser + ' precisa de uma senha nova. Ele libera uma senha provisória pelo site e passa para você.');
+    send.focus();
+  });
+  ask.addEventListener('submit', async function(e){
+    e.preventDefault(); send.disabled = true; setFormError('askError', '');
+    var r = await authRpc('spi_reset_request', { p_user: resetUser });
+    send.disabled = false;
+    if (r.error){ setFormError('askError', 'Não consegui enviar o pedido. Tente de novo.'); return; }
+    send.hidden = true;
+    authEl('loginSub').textContent = 'Pedido enviado. O aviso aparece para o outro administrador quando ele estiver no site. Fale com ele para receber a senha provisória, que vale por 24 horas. Ao entrar com ela, você cria a sua senha nova.';
+    ask.querySelector('[data-lgback]').focus();
   });
 }
 
-/* ---------- alterar a própria senha ---------- */
-function openChangePasswordModal(){
-  var f = document.getElementById('passwordForm'); if (f) f.reset();
-  var err = document.getElementById('passwordError'); if (err){ err.textContent = ''; err.classList.remove('show'); }
-  var who = document.getElementById('passwordForUser'); if (who) who.textContent = currentUser || '';
-  var o = document.getElementById('passwordOverlay'); if (o) o.hidden = false;
-  var first = document.getElementById('pwCurrent'); if (first) first.focus();
+/* ---------- senha e recuperação (já dentro do painel) ---------- */
+function openChangePasswordModal(focusCode){
+  ['passwordForm', 'recForm'].forEach(function(id){ var f = authEl(id); if (f) f.reset(); });
+  setFormError('passwordError', ''); setFormError('recError', '');
+  var who = authEl('passwordForUser'); if (who) who.textContent = currentUser || '';
+  var o = authEl('passwordOverlay'); if (o) o.hidden = false;
+  var target = authEl(focusCode === true ? 'recPw' : 'pwCurrent');
+  if (target){ target.focus(); if (focusCode === true) authEl('recForm').scrollIntoView({ block: 'nearest' }); }
 }
 function closeChangePasswordModal(){
-  var o = document.getElementById('passwordOverlay'); if (o) o.hidden = true;
+  var o = authEl('passwordOverlay'); if (o) o.hidden = true;
 }
 function initChangePasswordModal(){
-  var btn = document.getElementById('btnChangePassword');
-  if (btn) btn.addEventListener('click', openChangePasswordModal);
-  var closeBtn = document.getElementById('passwordClose');
+  var btn = authEl('btnChangePassword');
+  if (btn) btn.addEventListener('click', function(){ openChangePasswordModal(); });
+  var closeBtn = authEl('passwordClose');
   if (closeBtn) closeBtn.addEventListener('click', closeChangePasswordModal);
-  var cancelBtn = document.getElementById('pwCancel');
+  var cancelBtn = authEl('pwCancel');
   if (cancelBtn) cancelBtn.addEventListener('click', closeChangePasswordModal);
-  var overlay = document.getElementById('passwordOverlay');
+  var overlay = authEl('passwordOverlay');
   if (overlay) overlay.addEventListener('click', function(e){ if (e.target === overlay) closeChangePasswordModal(); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && overlay && !overlay.hidden) closeChangePasswordModal(); });
 
-  var form = document.getElementById('passwordForm');
+  var form = authEl('passwordForm');
   if (form) form.addEventListener('submit', async function(e){
     e.preventDefault();
-    var errEl = document.getElementById('passwordError');
-    var cur = document.getElementById('pwCurrent').value;
-    var next = document.getElementById('pwNew').value;
-    var confirmPw = document.getElementById('pwConfirm').value;
-
-    if (cur !== passwordFor(currentUser)){
-      errEl.textContent = 'Senha atual incorreta.';
-      errEl.classList.add('show');
-      return;
-    }
-    if (!next || next.length < 4){
-      errEl.textContent = 'A nova senha precisa ter pelo menos 4 caracteres.';
-      errEl.classList.add('show');
-      return;
-    }
-    if (next !== confirmPw){
-      errEl.textContent = 'A confirmação não confere com a nova senha.';
-      errEl.classList.add('show');
-      return;
-    }
-    errEl.classList.remove('show');
-    authOverrides[currentUser] = next;
-    await persistAuthOverrides();
+    var cur = authEl('pwCurrent').value, next = authEl('pwNew').value;
+    if (next.length < 6){ setFormError('passwordError', 'A nova senha precisa ter pelo menos 6 caracteres.'); return; }
+    if (next !== authEl('pwConfirm').value){ setFormError('passwordError', 'A confirmação não confere com a nova senha.'); return; }
+    if (next === cur){ setFormError('passwordError', 'A nova senha precisa ser diferente da atual.'); return; }
+    var r = await authRpc('spi_change_password', { p_user: currentUser, p_old: cur, p_new: next });
+    if (r.error){ setFormError('passwordError', /invalid/i.test(r.error.message) ? 'Senha atual incorreta.' : 'Não consegui salvar a senha. Tente de novo.'); return; }
+    currentPassword = next; persistSession(currentUser, next);
     closeChangePasswordModal();
     showToast('Senha de ' + currentUser + ' atualizada.', '');
   });
+
+  var rec = authEl('recForm');
+  if (rec) rec.addEventListener('submit', async function(e){
+    e.preventDefault();
+    var pw = authEl('recPw').value, c1 = authEl('recC1').value.trim(), c2 = authEl('recC2').value.trim();
+    if (c1.length < 8){ setFormError('recError', 'O código precisa ter pelo menos 8 caracteres.'); return; }
+    if (c1 !== c2){ setFormError('recError', 'Os dois códigos não são iguais.'); return; }
+    if (c1 === pw){ setFormError('recError', 'O código precisa ser diferente da senha.'); return; }
+    var r = await authRpc('spi_recovery_set', { p_user: currentUser, p_password: pw, p_code: c1 });
+    if (r.error){ setFormError('recError', /invalida/i.test(r.error.message) ? 'Senha atual incorreta.' : 'Não consegui salvar o código. Tente de novo.'); return; }
+    closeChangePasswordModal(); showToast('Código de recuperação salvo.', ''); checkRecoveryCode();
+  });
+}
+
+// avisos discretos na barra do topo, sem nome (a tela é compartilhada nas
+// reuniões): "Criar código" até a pessoa cadastrar o dela e "Pedido de senha"
+// quando o outro administrador pediu liberação.
+var pwResets = [];
+function startPasswordHelpers(){
+  checkRecoveryCode(); checkPwResets();
+  setInterval(checkPwResets, 180000);
+  document.addEventListener('visibilitychange', checkPwResets);
+}
+function topbarNotice(id, label, title, visible, onClick){
+  var b = authEl(id), out = authEl('btnTopLogout');
+  if (!visible || !out){ if (b) b.remove(); return; }
+  if (b) return;
+  b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'sb-notice'; b.title = title;
+  var dot = document.createElement('span'); dot.className = 'sb-notice-dot'; dot.setAttribute('aria-hidden', 'true');
+  b.appendChild(dot); b.appendChild(document.createTextNode(label));
+  b.addEventListener('click', onClick);
+  var who = authEl('loggedInAs');
+  (who && who.parentNode === out.parentNode ? who : out).insertAdjacentElement('beforebegin', b);
+}
+async function checkRecoveryCode(){
+  var r = await authRpc('spi_recovery_has', { p_user: currentUser, p_password: currentPassword });
+  if (r.error || r.data === null) return;
+  var msg = authEl('recMsg');
+  if (msg) msg.textContent = r.data ? 'Você já tem um código cadastrado. Para trocar, preencha abaixo.' : 'Você ainda não tem um código. Com ele, você cria uma senha nova sozinho em "Esqueci minha senha". Guarde em um lugar seguro, fora do site.';
+  topbarNotice('btnRecNew', 'Criar código', 'Criar o código de recuperação da senha', !r.data, function(){ openChangePasswordModal(true); });
+}
+async function checkPwResets(){
+  if (document.hidden) return;
+  var r = await authRpc('spi_reset_pending', { p_user: currentUser, p_password: currentPassword });
+  if (r.error) return;
+  pwResets = r.data || []; drawPwResetNotice();
+}
+function drawPwResetNotice(){
+  topbarNotice('btnPwReset', 'Pedido de senha', 'Outro administrador pediu uma senha nova', pwResets.length > 0, showPwResets);
+}
+function showPwResets(){
+  var from = document.activeElement, ov = document.createElement('div'); ov.className = 'confirm-overlay';
+  var box = document.createElement('div'); box.className = 'confirm-box pwr-box';
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Pedido de senha nova');
+  ov.appendChild(box);
+  function add(parent, tag, cls, text){ var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; parent.appendChild(n); return n; }
+  function button(parent, cls, text, fn){ var b = add(parent, 'button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  function close(){ ov.remove(); if (from && from.isConnected) from.focus(); }
+  function list(){
+    if (!pwResets.length){ close(); return; }
+    box.innerHTML = '';
+    add(box, 'div', 'confirm-title', 'Pedido de senha nova');
+    add(box, 'p', 'confirm-text', 'Antes de liberar, confirme com a pessoa que foi ela quem pediu. A senha atual dela deixa de funcionar.');
+    pwResets.forEach(function(p){
+      var row = add(box, 'div', 'pwr-row');
+      add(row, 'b', '', p.username);
+      add(row, 'span', 'pwr-when', 'Pedido em ' + new Date(p.requested_at).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }));
+      var act = add(row, 'div', 'pwr-act');
+      button(act, 'btn primary', 'Liberar senha provisória', function(){ resolve(p, true); });
+      button(act, 'btn ghost', 'Descartar pedido', function(){ resolve(p, false); });
+    });
+    button(add(box, 'div', 'pwr-act pwr-end'), 'btn ghost', 'Fechar', close);
+    box.querySelector('button').focus();
+  }
+  async function resolve(p, ok){
+    box.querySelectorAll('button').forEach(function(x){ x.disabled = true; });
+    var r = await authRpc('spi_reset_resolve', { p_user: currentUser, p_password: currentPassword, p_target: p.username, p_ok: ok });
+    if (r.error){ showToast('Não consegui concluir: ' + r.error.message, 'error'); await checkPwResets(); list(); return; }
+    pwResets = pwResets.filter(function(x){ return x.username !== p.username; }); drawPwResetNotice();
+    if (!ok){ showToast('Pedido descartado.', ''); list(); return; }
+    box.innerHTML = '';
+    add(box, 'div', 'confirm-title', 'Senha provisória de ' + p.username);
+    add(box, 'div', 'pwr-pw', r.data);
+    add(box, 'p', 'confirm-text', 'Passe para a pessoa em particular. Vale por 24 horas, e ela cria uma senha nova ao entrar. O código de recuperação dela também foi zerado, e o site vai pedir um novo. Depois de fechar, esta senha não aparece mais.');
+    var act = add(box, 'div', 'pwr-act');
+    button(act, 'btn primary', 'Copiar senha', async function(){
+      try { await navigator.clipboard.writeText(r.data); this.textContent = 'Senha copiada'; } catch (e) { this.textContent = 'Selecione e use Ctrl+C'; }
+    }).focus();
+    button(act, 'btn ghost', 'Fechar', close);
+  }
+  document.body.appendChild(ov); list();
 }
 
 var SVGNS = 'http://www.w3.org/2000/svg';
@@ -2446,11 +2596,21 @@ function rowToRecord(r){
 }
 
 // Ponto único de gravação: todo lançamento adicionado/editado/excluído, toda
-// exclusão de projeto e toda troca de senha passam por aqui. Substitui a
+// exclusão de projeto passam por aqui. Substitui a
 // tabela spi_records inteira pelo estado atual em memória (mesma lógica do
 // painel original, só que gravando no Supabase em vez de republicar o
 // próprio HTML) e atualiza a linha única de app_state.
-async function persistState(){
+// Com mais de um administrador, uma aba aberta antes do salvamento do outro
+// regravaria a tabela inteira com dados antigos. dbStamp guarda o updated_at
+// de app_state de quando esta aba carregou; se mudou no banco, não grava.
+var dbStamp = null;
+var persistQueue = Promise.resolve();
+function persistState(){
+  var run = persistQueue.then(persistStateNow);
+  persistQueue = run.catch(function(){});
+  return run;
+}
+async function persistStateNow(){
   if (!supabaseClient){
     showToast('Supabase não configurado (config.js) — alteração aplicada só nesta visualização.', 'warn');
     return true;
@@ -2469,6 +2629,14 @@ async function persistState(){
       showToast('Gravação bloqueada: o painel tem ' + newCount + ' lançamento(s) carregados e o banco tem ' + dbCount + '. Recarregue a página (Ctrl+F5) antes de salvar.', 'error');
       return false;
     }
+    var lockRes = await supabaseClient.from('app_state').update({ updated_at: new Date().toISOString() })
+      .eq('id', 'global').eq('updated_at', dbStamp).select('updated_at');
+    if (lockRes.error) throw lockRes.error;
+    if (!lockRes.data || !lockRes.data.length){
+      showToast('Não salvo: o painel foi atualizado em outra aba ou por outro usuário. Recarregue a página (Ctrl+F5) e refaça esta alteração.', 'error');
+      return false;
+    }
+    dbStamp = lockRes.data[0].updated_at;
     var delRes = await supabaseClient.from('spi_records').delete().not('row_key', 'is', null);
     if (delRes.error) throw delRes.error;
     DATA = pruneEndedRows(DATA);
@@ -2480,10 +2648,10 @@ async function persistState(){
     var stateRes = await supabaseClient.from('app_state').update({
       excluded_projects: Array.from(excludedProjects),
       ended_projects: endedProjects,
-      auth_overrides: authOverrides,
       updated_at: new Date().toISOString()
-    }).eq('id', 'global');
+    }).eq('id', 'global').select('updated_at');
     if (stateRes.error) throw stateRes.error;
+    if (stateRes.data && stateRes.data.length) dbStamp = stateRes.data[0].updated_at;
     return true;
   } catch (err) {
     showToast('Não foi possível salvar no Supabase agora. Tente novamente em instantes.', 'error');
@@ -2503,8 +2671,7 @@ async function publishWeek(weekLabel){
   }
   try {
     var res = await supabaseClient.from('app_state').update({
-      published_week: weekLabel,
-      updated_at: new Date().toISOString()
+      published_week: weekLabel // sem mexer em updated_at: ele marca só a gravação dos lançamentos (ver dbStamp)
     }).eq('id', 'global');
     if (res.error) throw res.error;
     publishedWeek = weekLabel;
@@ -2536,6 +2703,9 @@ async function loadData(){
   if (!supabaseClient){ DATA = []; return; }
   spiDataComplete = false;
   try {
+    var stampRes = await supabaseClient.from('app_state').select('updated_at').eq('id', 'global').maybeSingle();
+    if (stampRes.error || !stampRes.data) throw (stampRes.error || new Error('app_state sem registro'));
+    dbStamp = stampRes.data.updated_at; // antes dos lançamentos: se alguém salvar no meio da carga, a gravação é barrada
     DATA = (await fetchAllSpiRecords()).map(rowToRecord);
     spiDataComplete = true;
   } catch (e) {

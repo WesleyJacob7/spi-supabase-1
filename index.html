@@ -1084,6 +1084,22 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
 .login-card .login-field select:focus-visible, .login-card .login-field input:focus-visible{ outline:none; border-color:#2f3293; box-shadow:0 0 0 2px rgba(47,50,147,.15); }
 .login-card .btn.primary{ background:#2f3293 !important; border-color:#2f3293 !important; color:#fff !important; }
 .login-card .btn.primary:hover{ background:#25287a !important; border-color:#25287a !important; }
+/* login: primeiro acesso, esqueci minha senha e pedidos de liberação */
+.login-card form[hidden], .login-card .btn[hidden]{ display:none !important; }
+.login-link{ display:block; margin:12px auto 0; background:none; border:0; padding:4px; color:#2f3293; font:inherit; font-size:13px; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+.login-link:focus-visible{ outline:2px solid #2f3293; outline-offset:2px; border-radius:2px; }
+.rec-form{ margin-top:22px; padding-top:18px; border-top:1px solid var(--border); }
+.sb-notice{ background:transparent; border:0; color:inherit; font:inherit; font-size:12.5px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:6px 8px; border-radius:4px; white-space:nowrap; }
+@media (max-width:600px){ .sb-notice{ font-size:0; gap:0; } }
+.sb-notice:hover{ background:rgba(255,255,255,.08); }
+.sb-notice-dot{ width:8px; height:8px; border-radius:50%; background:#f2b600; }
+.confirm-box.pwr-box{ max-width:440px; max-height:90vh; overflow:auto; }
+.pwr-row{ border-top:1px solid var(--border); padding:12px 0; }
+.pwr-row b{ display:block; }
+.pwr-when{ font-size:12.5px; color:var(--text-secondary); }
+.pwr-act{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.pwr-end{ justify-content:flex-end; }
+.pwr-pw{ font:600 20px/1.4 Consolas,Menlo,monospace; letter-spacing:.06em; background:var(--surface-2); border-radius:4px; padding:10px 14px; text-align:center; user-select:all; margin:0 0 12px; }
 </style>
 </head>
 <body>
@@ -1091,19 +1107,56 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
 
 <div class="login-screen" id="loginScreen">
   <div class="login-card fade-in">
-    <h1 class="login-title">Dashboard SPI</h1>
-    <p class="login-sub">Entre com seu nome e senha para acessar o painel.</p>
+    <h1 class="login-title" id="loginTitle">Dashboard SPI</h1>
+    <p class="login-sub" id="loginSub">Entre com seu nome e senha para acessar o painel.</p>
     <form id="loginForm" novalidate>
       <div class="login-field">
         <label for="loginUser">Nome</label>
-        <select id="loginUser"></select>
+        <select id="loginUser" autocomplete="username"><option>Matheus Cagnim</option><option selected>Wesley Jacob</option></select>
       </div>
       <div class="login-field">
         <label for="loginPassword">Senha</label>
         <input type="password" id="loginPassword" required autocomplete="current-password">
       </div>
-      <div class="form-error" id="loginError"></div>
+      <div class="form-error" id="loginError" role="alert"></div>
       <button type="submit" class="btn primary">Entrar</button>
+      <button type="button" class="login-link" id="btnForgot">Esqueci minha senha</button>
+    </form>
+    <form id="forgotForm" novalidate hidden>
+      <div class="login-field">
+        <label for="fgCode">Código de recuperação</label>
+        <input type="password" id="fgCode" required autocomplete="off">
+      </div>
+      <div class="login-field">
+        <label for="fgNew1">Nova senha (mínimo 6 caracteres)</label>
+        <input type="password" id="fgNew1" required autocomplete="new-password">
+      </div>
+      <div class="login-field">
+        <label for="fgNew2">Confirme a nova senha</label>
+        <input type="password" id="fgNew2" required autocomplete="new-password">
+      </div>
+      <div class="form-error" id="forgotError" role="alert"></div>
+      <button type="submit" class="btn primary">Salvar e entrar</button>
+      <button type="button" class="login-link" id="btnNoCode">Não tenho ou esqueci o código</button>
+      <button type="button" class="login-link" data-lgback>Voltar para o login</button>
+    </form>
+    <form id="askForm" novalidate hidden>
+      <div class="form-error" id="askError" role="alert"></div>
+      <button type="submit" class="btn primary" id="askSend">Pedir nova senha</button>
+      <button type="button" class="login-link" data-lgback>Voltar para o login</button>
+    </form>
+    <form id="firstPwForm" novalidate hidden>
+      <div class="login-field">
+        <label for="firstPw1">Nova senha (mínimo 6 caracteres)</label>
+        <input type="password" id="firstPw1" required autocomplete="new-password">
+      </div>
+      <div class="login-field">
+        <label for="firstPw2">Repita a nova senha</label>
+        <input type="password" id="firstPw2" required autocomplete="new-password">
+      </div>
+      <div class="form-error" id="firstPwError" role="alert"></div>
+      <button type="submit" class="btn primary">Salvar e entrar</button>
+      <button type="button" class="login-link" data-lgback>Voltar para o login</button>
     </form>
   </div>
 </div>
@@ -1139,7 +1192,7 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
     <div class="header-menu-right">
       <div class="header-side-row" id="headerAuthRow">
         <span class="logged-in-as" id="loggedInAs"></span>
-        <button type="button" class="btn ghost small" id="btnChangePassword">Alterar senha</button>
+        <button type="button" class="btn ghost small" id="btnChangePassword">Senha e recuperação</button>
       </div>
       <button type="button" class="btn ghost small" id="themeToggle" aria-label="Alternar tema claro/escuro">Modo escuro</button>
     </div>
@@ -1434,7 +1487,7 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
 <div class="modal-overlay" id="passwordOverlay" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="passwordTitle" style="max-width:420px;">
     <div class="modal-head">
-      <div class="modal-title" id="passwordTitle">Alterar senha</div>
+      <div class="modal-title" id="passwordTitle">Senha e recuperação</div>
       <button type="button" class="modal-close" id="passwordClose" aria-label="Fechar">&times;</button>
     </div>
     <p class="modal-sub">Alterando a senha de <b id="passwordForUser">—</b>.</p>
@@ -1446,11 +1499,11 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
         </div>
         <div class="form-field span2">
           <label for="pwNew">Nova senha</label>
-          <input type="password" id="pwNew" required autocomplete="new-password" minlength="4">
+          <input type="password" id="pwNew" required autocomplete="new-password" minlength="6">
         </div>
         <div class="form-field span2">
           <label for="pwConfirm">Confirmar nova senha</label>
-          <input type="password" id="pwConfirm" required autocomplete="new-password" minlength="4">
+          <input type="password" id="pwConfirm" required autocomplete="new-password" minlength="6">
         </div>
         <div class="form-error" id="passwordError"></div>
       </div>
@@ -1460,6 +1513,29 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
           <button type="button" class="btn ghost" id="pwCancel">Cancelar</button>
           <button type="submit" class="btn primary">Salvar nova senha</button>
         </div>
+      </div>
+    </form>
+    <form id="recForm" class="rec-form" novalidate>
+      <div class="modal-title">Código de recuperação</div>
+      <p class="modal-sub" id="recMsg"></p>
+      <div class="form-grid">
+        <div class="form-field span2">
+          <label for="recPw">Senha atual</label>
+          <input type="password" id="recPw" required autocomplete="current-password">
+        </div>
+        <div class="form-field span2">
+          <label for="recC1">Código (mínimo 8 caracteres)</label>
+          <input type="password" id="recC1" required autocomplete="off">
+        </div>
+        <div class="form-field span2">
+          <label for="recC2">Repita o código</label>
+          <input type="password" id="recC2" required autocomplete="off">
+        </div>
+        <div class="form-error" id="recError" role="alert"></div>
+      </div>
+      <div class="modal-actions">
+        <div></div>
+        <div class="modal-actions-right"><button type="submit" class="btn primary">Salvar código</button></div>
       </div>
     </form>
   </div>
@@ -1715,7 +1791,7 @@ body:has(#loginScreen:not([hidden])) .shellbar .sb-login-sub{ display:block; mar
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261222b"></script>
+<script src="app.js?v=20261229a"></script>
 <script>
 (function(){
   var wrap=document.getElementById('dashWrap'), tabs=document.getElementById('viewTabs'); if(!wrap||!tabs) return;
